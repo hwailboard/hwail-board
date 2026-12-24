@@ -102,16 +102,16 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
 let noticesCache=[], editingId=null;
 async function loadNotices(){
   let d; try{ const r = await fetchT(SUPABASE_URL+"/rest/v1/notices?select=*&order=created_at.desc",{headers:HPUB()}); d = await r.json(); if(!Array.isArray(d)) throw 0; }catch(e){ document.getElementById("notices").innerHTML='<div class="card">공지를 불러오지 못했습니다. 새로고침해 주세요.</div>'; return; }
-  noticesCache=d; document.getElementById("notices").innerHTML = d.length ? d.map(n=>`<div class="card"><h3>${esc(n.title)}</h3><p class="meta">${fmt(n.created_at)}</p><p>${esc(n.body).replace(/\n/g,"<br>")}</p>${media(n.attachment_url)}${myEmail===ADMIN_EMAIL?`<button class="act" onclick="editNotice(${n.id})">수정</button> <button class="act" style="background:#a33" onclick="delNotice(${n.id})">삭제</button>`:""}</div>`).join("") : '<div class="card">아직 공지가 없습니다.</div>';
+  noticesCache=d; document.getElementById("notices").innerHTML = d.length ? d.map(n=>`<div class="card"><h3>${esc(n.title)}</h3><p class="meta">${fmt(n.created_at)}</p><p>${esc(n.body).replace(/\n/g,"<br>")}</p>${media(n.attachment_url)}${(myEmail===ADMIN_EMAIL||myIsAdmin)?`<button class="act" onclick="editNotice(${n.id})">수정</button> <button class="act" style="background:#a33" onclick="delNotice(${n.id})">삭제</button>`:""}</div>`).join("") : '<div class="card">아직 공지가 없습니다.</div>';
 }
 async function loadComplaints(){
   let d; try{ const r = await fetchT(SUPABASE_URL+"/rest/v1/complaints?select=*&visibility=eq.public&order=created_at.desc",{headers:HPUB()}); d = await r.json(); if(!Array.isArray(d)) throw 0; }catch(e){ document.getElementById("complaints").innerHTML='<div class="card">글을 불러오지 못했습니다. 새로고침해 주세요.</div>'; return; }
   document.getElementById("complaints").innerHTML = d.length ? d.map(c=>`<div class="card"><h3>${esc(c.title)}</h3><p class="meta">익명 · ${fmt(c.created_at)}</p><p>${esc(c.body).replace(/\n/g,"<br>")}</p>${media(c.attachment_url)}${c.reply?`<div style="background:#eef4fa;border-radius:8px;padding:12px"><b>임원 답변</b> <span class="meta">${c.replied_at?fmt(c.replied_at):""}</span><p>${esc(c.reply).replace(/\n/g,"<br>")}</p></div>`:""}</div>`).join("") : '<div class="card">아직 공개 글이 없습니다.</div>';
 }
-let myEmail=localStorage.getItem("sb_email")||"", myId=localStorage.getItem("sb_uid")||"", myVehicle=localStorage.getItem("sb_vehicle")||"";
+let myIsAdmin=false; let myEmail=localStorage.getItem("sb_email")||"", myId=localStorage.getItem("sb_uid")||"", myVehicle=localStorage.getItem("sb_vehicle")||"";
 function setSession(d,email){ token=d.access_token; myEmail=email; myId=d.user?d.user.id:""; localStorage.setItem("sb_token",token); localStorage.setItem("sb_email",email); localStorage.setItem("sb_uid",myId); }
 async function myProfile(){ if(!myId) return null; const r=await fetch(SUPABASE_URL+"/rest/v1/profiles?select=*&id=eq."+myId,{headers:H()}); const d=await r.json(); return Array.isArray(d)&&d[0]?d[0]:null; }
-async function refreshStatus(){ const el=document.getElementById("m-status"); const hs=document.getElementById("login-state"); const set=t=>{if(el)el.textContent=t; if(hs)hs.textContent=t;}; if(!token){set("로그인 안 됨");return;} if(myEmail===ADMIN_EMAIL){set("관리자로 로그인 중");return;} const pr=await myProfile(); if(pr){myVehicle=pr.vehicle;localStorage.setItem("sb_vehicle",myVehicle);set(pr.vehicle+"호 회원으로 로그인 중"+(pr.approved?" (승인됨)":" (승인 대기 중)"));} else set("로그인 중"); }
+async function refreshStatus(){ const el=document.getElementById("m-status"); const hs=document.getElementById("login-state"); const set=t=>{if(el)el.textContent=t; if(hs)hs.textContent=t;}; if(!token){set("로그인 안 됨");return;} const pr0=await myProfile(); myIsAdmin=!!(pr0&&pr0.is_admin); if((myEmail===ADMIN_EMAIL||myIsAdmin)){set("관리자로 로그인 중"); showAdmin(); loadNotices(); return;} const pr=await myProfile(); if(pr){myVehicle=pr.vehicle;localStorage.setItem("sb_vehicle",myVehicle);set(pr.vehicle+"호 회원으로 로그인 중"+(pr.approved?" (승인됨)":" (승인 대기 중)"));} else set("로그인 중"); }
 async function memberSignup(){
   const v=document.getElementById("m-vehicle").value.trim(), pw=document.getElementById("m-pass").value;
   if(!v||!pw) return alert("차량번호와 비밀번호를 적어주세요.");
@@ -153,6 +153,7 @@ async function login(){
 }
 function logout(){ token=""; ["sb_token","sb_email","sb_uid","sb_vehicle"].forEach(k=>localStorage.removeItem(k)); location.reload(); }
 async function approveMember(id,ok){ const r= ok? await fetch(SUPABASE_URL+"/rest/v1/profiles?id=eq."+id,{method:"PATCH",headers:H(),body:JSON.stringify({approved:true})}) : await fetch(SUPABASE_URL+"/rest/v1/profiles?id=eq."+id,{method:"DELETE",headers:H()}); if(!r.ok)return alert("처리 실패"); showAdmin(); }
+async function toggleAdmin(id,on){ const r=await fetch(SUPABASE_URL+"/rest/v1/profiles?id=eq."+id,{method:"PATCH",headers:H(),body:JSON.stringify({is_admin:on,approved:true})}); if(!r.ok)return alert("처리 실패"); showAdmin(); }
 async function showAdmin(){
   if(!token||myEmail!==ADMIN_EMAIL) return;
   document.getElementById("login-box").classList.add("hidden");
@@ -160,7 +161,7 @@ async function showAdmin(){
   loadNotices();
   const mr=await fetch(SUPABASE_URL+"/rest/v1/profiles?select=*&order=created_at.desc",{headers:H()});
   const md=await mr.json();
-  document.getElementById("member-list").innerHTML = (Array.isArray(md)&&md.length) ? md.map(m=>`<p><b>${esc(m.vehicle)}호</b> <span class="meta">${m.approved?"승인됨":"승인 대기"} · ${fmt(m.created_at)}</span> ${m.approved?"":`<button class="act" onclick="approveMember('${m.id}',true)">승인</button> <button class="act" style="background:#a33" onclick="approveMember('${m.id}',false)">거절</button>`}</p>`).join("") : "가입 신청이 없습니다.";
+  document.getElementById("member-list").innerHTML = (Array.isArray(md)&&md.length) ? md.map(m=>`<p><b>${esc(m.vehicle)}호</b> <span class="meta">${m.approved?"승인됨":"승인 대기"} · ${fmt(m.created_at)}</span> ${m.is_admin?'<span class="meta">관리자</span>':""} <button class="act" onclick="toggleAdmin('${m.id}',${m.is_admin?'false':'true'})">${m.is_admin?"관리자 해제":"관리자 임명"}</button> ${m.approved?"":`<button class="act" onclick="approveMember('${m.id}',true)">승인</button> <button class="act" style="background:#a33" onclick="approveMember('${m.id}',false)">거절</button>`}</p>`).join("") : "가입 신청이 없습니다.";
   const r=await fetch(SUPABASE_URL+"/rest/v1/complaints?select=*&order=created_at.desc",{headers:H()});
   const d=await r.json();
   document.getElementById("private-list").innerHTML = d.length ? d.map(c=>`<div style="border-top:1px solid #ddd;padding:10px 0"><p><b>${esc(c.title)}</b> <span class="meta">${c.vehicle?esc(c.vehicle)+"호 · ":""}${c.visibility==="private"?"비공개":"공개"} · ${fmt(c.created_at)}</span><br>${esc(c.body).replace(/\n/g,"<br>")}</p><textarea id="reply-${c.id}" rows="3" placeholder="답변 내용">${esc(c.reply||"")}</textarea><button class="act" onclick="saveReply(${c.id})">답변 저장</button> <button class="act" style="background:#a33" onclick="delComplaint(${c.id})">글 삭제</button></div>`).join("") : "글이 없습니다.";
