@@ -64,7 +64,7 @@ button.act{background:#1f4e79;color:#fff;border:0;padding:12px 20px;border-radiu
 
 <section id="tab-free" class="hidden">
 <div class="card"><h3>익명 자유게시판 글쓰기</h3>
-<p class="meta">익명으로 표시됩니다. 과도한 욕설이나 비방 글은 삭제될 수 있습니다.</p>
+<p class="meta">익명으로 표시되며, 관리자도 작성자를 알 수 없습니다. 로그인은 회원이 아닌 사람의 글쓰기를 막기 위함입니다. 과도한 욕설이나 비방 글은 삭제될 수 있습니다.</p>
 <input id="f-title" placeholder="제목">
 <textarea id="f-body" rows="5" placeholder="내용"></textarea>
 <input id="f-file" type="file">
@@ -211,7 +211,7 @@ async function postFree(){
   if(!token) return alert("글쓰기는 회원 로그인 후 가능합니다. 건의·불만 탭에서 로그인하세요.");
   const pr=await myProfile(); if(myEmail!==ADMIN_EMAIL&&!(pr&&pr.approved)) return alert("관리자 승인 후 글을 쓸 수 있습니다.");
   let attachment_url=null; try{ attachment_url=await uploadFile(document.getElementById("f-file")); }catch(e){ return alert("파일 올리기 실패"); }
-  const r=await fetch(SUPABASE_URL+"/rest/v1/free_posts",{method:"POST",headers:H(),body:JSON.stringify({title,body,attachment_url,author_id:myId})});
+  const r=await fetch(SUPABASE_URL+"/rest/v1/free_posts",{method:"POST",headers:H(),body:JSON.stringify({title,body,attachment_url})});
   if(!r.ok) return alert("올리지 못했습니다.");
   alert("올렸습니다."); document.getElementById("f-title").value=""; document.getElementById("f-body").value=""; document.getElementById("f-file").value=""; loadFree();
 }
