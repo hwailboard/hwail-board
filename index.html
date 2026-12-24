@@ -168,8 +168,8 @@ async function showAdmin(){
   const d=await r.json();
   document.getElementById("private-list").innerHTML = d.length ? d.map(c=>`<div style="border-top:1px solid #ddd;padding:10px 0"><p><b>${esc(c.title)}</b> <span class="meta">${c.vehicle?esc(c.vehicle)+"호 · ":""}${c.visibility==="private"?"비공개":"공개"} · ${fmt(c.created_at)}</span><br>${esc(c.body).replace(/\n/g,"<br>")}</p><textarea id="reply-${c.id}" rows="3" placeholder="답변 내용">${esc(c.reply||"")}</textarea><button class="act" onclick="saveReply(${c.id})">답변 저장</button> <button class="act" style="background:#a33" onclick="delComplaint(${c.id})">글 삭제</button></div>`).join("") : "글이 없습니다.";
 }
-function editNotice(id){ const n=noticesCache.find(x=>x.id===id); if(!n)return; editingId=id; document.getElementById("n-title").value=n.title; document.getElementById("n-body").value=n.body; document.getElementById("n-link").value=(n.attachment_url&&n.attachment_url.includes("docs.google.com"))?n.attachment_url:""; document.getElementById("n-submit").textContent="수정 저장"; document.getElementById("n-cancel").classList.remove("hidden"); document.querySelector('[data-tab="admin"]').click(); }
-function cancelEdit(){ editingId=null; document.getElementById("n-title").value=""; document.getElementById("n-body").value=""; document.getElementById("n-submit").textContent="공지 올리기"; document.getElementById("n-cancel").classList.add("hidden"); }
+function editNotice(id){ document.getElementById("n-file").value=""; const n=noticesCache.find(x=>x.id===id); if(!n)return; editingId=id; document.getElementById("n-title").value=n.title; document.getElementById("n-body").value=n.body; document.getElementById("n-link").value=(n.attachment_url&&n.attachment_url.includes("docs.google.com"))?n.attachment_url:""; document.getElementById("n-submit").textContent="수정 저장"; document.getElementById("n-cancel").classList.remove("hidden"); document.querySelector('[data-tab="admin"]').click(); }
+function cancelEdit(){ editingId=null; document.getElementById("n-file").value=""; document.getElementById("n-link").value=""; document.getElementById("n-title").value=""; document.getElementById("n-body").value=""; document.getElementById("n-submit").textContent="공지 올리기"; document.getElementById("n-cancel").classList.add("hidden"); }
 async function postNotice(){
   const title=document.getElementById("n-title").value.trim(), body=document.getElementById("n-body").value.trim();
   if(!title||!body) return alert("제목과 내용을 적어주세요.");
@@ -177,7 +177,7 @@ async function postNotice(){
   if(editingId){ const data={title,body}; if(attachment_url)data.attachment_url=attachment_url; const r=await fetch(SUPABASE_URL+"/rest/v1/notices?id=eq."+editingId,{method:"PATCH",headers:H(),body:JSON.stringify(data)}); if(!r.ok) return alert("수정 실패"); alert("공지를 수정했습니다."); cancelEdit(); loadNotices(); return; }
   const r=await fetch(SUPABASE_URL+"/rest/v1/notices",{method:"POST",headers:H(),body:JSON.stringify({title,body,attachment_url})});
   if(!r.ok) return alert("공지 올리기 실패");
-  alert("공지를 올렸습니다."); document.getElementById("n-title").value=""; document.getElementById("n-body").value=""; loadNotices();
+  alert("공지를 올렸습니다."); document.getElementById("n-file").value=""; document.getElementById("n-link").value=""; document.getElementById("n-title").value=""; document.getElementById("n-body").value=""; loadNotices();
 }
 async function delNotice(id){ if(!confirm("이 공지를 삭제할까요?"))return; const r=await fetch(SUPABASE_URL+"/rest/v1/notices?id=eq."+id,{method:"DELETE",headers:H()}); if(!r.ok)return alert("삭제 실패"); loadNotices(); }
 async function saveReply(id){ const reply=document.getElementById("reply-"+id).value.trim(); const r=await fetch(SUPABASE_URL+"/rest/v1/complaints?id=eq."+id,{method:"PATCH",headers:H(),body:JSON.stringify({reply,replied_at:new Date().toISOString()})}); if(!r.ok)return alert("답변 저장 실패"); alert("답변을 저장했습니다."); loadComplaints(); }
