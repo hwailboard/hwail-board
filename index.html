@@ -27,6 +27,7 @@ button.act{background:#1f4e79;color:#fff;border:0;padding:12px 20px;border-radiu
 <button data-tab="faq">회칙·질문</button>
 <button data-tab="board">건의·불만</button>
 <button data-tab="free">자유게시판</button>
+<button data-tab="daegu">대구/광주 등록</button>
 <button data-tab="admin">관리자 <span id="admin-badge"></span></button>
 </nav>
 
@@ -101,6 +102,11 @@ button.act{background:#1f4e79;color:#fff;border:0;padding:12px 20px;border-radiu
 <div id="free-posts">불러오는 중…</div>
 </section>
 
+<section id="tab-daegu" class="hidden">
+<div class="card"><h3>대구/광주 대기순번 등록</h3>
+<p>광주·대구 지점 도착 전 대기순번은 카카오톡 채널에서 등록합니다.</p>
+<p><a href="http://pf.kakao.com/_hSdnn" target="_blank"><button class="act" style="background:#fee500;color:#191919">카카오톡으로 등록하기</button></a></p>
+</div></section>
 <section id="tab-admin" class="hidden">
 <div class="card" id="login-box">
 <h3>관리자 로그인</h3>
@@ -139,7 +145,7 @@ async function uploadFile(input){ const f=input.files[0]; if(!f) return null; co
 const fmt = t => new Date(t).toLocaleString("ko-KR",{dateStyle:"medium",timeStyle:"short"});
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll("nav button").forEach(x=>x.classList.remove("on")); b.classList.add("on");
-  ["home","notice","faq","board","free","admin"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==b.dataset.tab));
+  ["home","notice","faq","board","free","daegu","admin"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==b.dataset.tab));
 });
 let noticesCache=[], editingId=null;
 
