@@ -22,23 +22,16 @@ button.act{background:#1f4e79;color:#fff;border:0;padding:12px 20px;border-radiu
 <header><h1 style="margin:0;font-size:20px">화일 개인차 차주회</h1><p id="login-state" style="margin:6px 0 0;font-size:14px">로그인 안 됨</p></header>
 <main>
 <nav>
-<button data-tab="notice" class="on">공지</button>
+<button data-tab="home" class="on">홈</button>
+<button data-tab="notice">공지</button>
 <button data-tab="faq">회칙·질문</button>
 <button data-tab="board">건의·불만</button>
 <button data-tab="free">자유게시판</button>
 <button data-tab="admin">관리자 <span id="admin-badge"></span></button>
 </nav>
 
-<section id="tab-notice"><div id="notices">불러오는 중…</div></section>
-
-<section id="tab-faq" class="hidden">
-<div class="card"><h3>공차복귀 빈차 인정은 어떻게 되나요?</h3><p>시내 1회, 대구·안동·대전·남대전 2회, 장거리 3회입니다. 누적 횟수가 많을수록 배차에서 우선합니다. <b style="color:#c00">하루 2회전 이상 중 한 번이라도 공병을 상차하면 빈차 인정이 없습니다.</b> 전부 공차복귀일 때만 합산 인정됩니다. 예외: 장거리 새벽바리에서 공병 상차 후 당일 시내 추가 운행을 공차복귀하면 1회 인정됩니다.</p><p>예시) A차량이 07:30에 시내 새벽바리를 마치고 공차복귀하고, B차량은 전날 장거리 운행 후 야간에 복귀해 아침 08:30에 공병을 하차한 뒤 출고 마감으로 업무가 종료된 경우, B차량은 3회, A차량은 1회 빈차로 인정됩니다. 상차 준비를 먼저 마쳤더라도, 일을 나가지 못한 차량이 우선합니다.</p></div>
-<div class="card"><h3>07:30에 지각하면 어떻게 되나요?</h3><p>최후순위가 되고, 당일 자재 배정에서 제외됩니다.</p></div>
-<div class="card"><h3>새벽바리 공병 상차 순서는요?</h3><p>도착 순입니다. 앞순위가 아직 상차하지 않았으면 후순위는 상차할 수 없습니다. 위반해 부정 상차하면 상조회가 피해 차량에 공병값 전액을 먼저 지급하고, 위반 회원은 7일 이내에 환수해야 합니다. 미납 시 월말 공지되고 지원금 대상에서 제외됩니다.</p></div>
-<div class="card"><h3>동일 지점 공병 상차는 누가 먼저인가요?</h3><p>공장 제품 상차를 먼저 완료한 차량이 우선입니다. 사고 등의 사유로 지연되면 후발 차량에게 통보하고, 본인의 판단하에 지점 마감 시간 이전에 도착 및 공병 상차가 불가능하다면 양보합니다. 후발 차량은 선발 차량의 동의 없이 공병을 우선 상차하지 않습니다.</p></div>
-</section>
-
-<section id="tab-board" class="hidden">
+<section id="tab-home">
+<div class="card"><img src="main.jpg" style="width:100%;border-radius:8px"></div>
 <div class="card">
 <h3>회원 로그인 · 가입</h3>
 <p class="meta">글쓰기는 승인된 회원만 가능합니다. 아이디는 차량번호입니다.</p>
@@ -49,6 +42,17 @@ button.act{background:#1f4e79;color:#fff;border:0;padding:12px 20px;border-radiu
 <button class="act" style="background:#888" onclick="logout()">로그아웃</button>
 <p class="meta" id="m-status"></p>
 </div>
+</section>
+<section id="tab-notice" class="hidden"><div id="notices">불러오는 중…</div></section>
+
+<section id="tab-faq" class="hidden">
+<div class="card"><h3>공차복귀 빈차 인정은 어떻게 되나요?</h3><p>시내 1회, 대구·안동·대전·남대전 2회, 장거리 3회입니다. 누적 횟수가 많을수록 배차에서 우선합니다. <b style="color:#c00">하루 2회전 이상 중 한 번이라도 공병을 상차하면 빈차 인정이 없습니다.</b> 전부 공차복귀일 때만 합산 인정됩니다. 예외: 장거리 새벽바리에서 공병 상차 후 당일 시내 추가 운행을 공차복귀하면 1회 인정됩니다.</p><p>예시) A차량이 07:30에 시내 새벽바리를 마치고 공차복귀하고, B차량은 전날 장거리 운행 후 야간에 복귀해 아침 08:30에 공병을 하차한 뒤 출고 마감으로 업무가 종료된 경우, B차량은 3회, A차량은 1회 빈차로 인정됩니다. 상차 준비를 먼저 마쳤더라도, 일을 나가지 못한 차량이 우선합니다.</p></div>
+<div class="card"><h3>07:30에 지각하면 어떻게 되나요?</h3><p>최후순위가 되고, 당일 자재 배정에서 제외됩니다.</p></div>
+<div class="card"><h3>새벽바리 공병 상차 순서는요?</h3><p>도착 순입니다. 앞순위가 아직 상차하지 않았으면 후순위는 상차할 수 없습니다. 위반해 부정 상차하면 상조회가 피해 차량에 공병값 전액을 먼저 지급하고, 위반 회원은 7일 이내에 환수해야 합니다. 미납 시 월말 공지되고 지원금 대상에서 제외됩니다.</p></div>
+<div class="card"><h3>동일 지점 공병 상차는 누가 먼저인가요?</h3><p>공장 제품 상차를 먼저 완료한 차량이 우선입니다. 사고 등의 사유로 지연되면 후발 차량에게 통보하고, 본인의 판단하에 지점 마감 시간 이전에 도착 및 공병 상차가 불가능하다면 양보합니다. 후발 차량은 선발 차량의 동의 없이 공병을 우선 상차하지 않습니다.</p></div>
+</section>
+
+<section id="tab-board" class="hidden">
 <div class="card">
 <h3>글쓰기</h3>
 <input id="c-title" placeholder="제목">
@@ -111,7 +115,7 @@ async function uploadFile(input){ const f=input.files[0]; if(!f) return null; co
 const fmt = t => new Date(t).toLocaleString("ko-KR",{dateStyle:"medium",timeStyle:"short"});
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll("nav button").forEach(x=>x.classList.remove("on")); b.classList.add("on");
-  ["notice","faq","board","free","admin"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==b.dataset.tab));
+  ["home","notice","faq","board","free","admin"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==b.dataset.tab));
 });
 let noticesCache=[], editingId=null;
 async function loadNotices(){
