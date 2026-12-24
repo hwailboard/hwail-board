@@ -203,7 +203,7 @@ async function loadFree(){ myHash=await hashId();
   const cnt={}, mine=new Set();
   (Array.isArray(likes)?likes:[]).forEach(l=>{cnt[l.post_id]=(cnt[l.post_id]||0)+1; if(l.user_id===myId)mine.add(l.post_id);});
   if(freeSort==="like") posts.sort((a,b)=>(cnt[b.id]||0)-(cnt[a.id]||0)||new Date(b.created_at)-new Date(a.created_at));
-  document.getElementById("free-posts").innerHTML=posts.length?posts.map(c=>`<div class="card"><h3>${esc(c.title)}</h3><p class="meta">익명 · ${fmt(c.created_at)}</p><p>${esc(c.body).split("\n").join("<br>")}</p>${media(c.attachment_url)}<button class="act" ${mine.has(c.id)?'style="background:#888"':''} onclick="likeFree(${c.id},${c.author_hash&&c.author_hash===myHash})">추천 ${cnt[c.id]||0}${mine.has(c.id)?" (눌렀음)":""}</button>${(myEmail===ADMIN_EMAIL||myIsAdmin)?` <button class="act" style="background:#a33" onclick="delFree(${c.id})">삭제</button>`:""}</div>`).join(""):'<div class="card">아직 글이 없습니다.</div>';
+  document.getElementById("free-posts").innerHTML=posts.length?posts.map(c=>`<div class="card"><h3>${esc(c.title)}</h3><p class="meta">익명 · ${fmt(c.created_at)}</p><p>${esc(c.body).split("\n").join("<br>")}</p>${media(c.attachment_url)}<button class="act" ${mine.has(c.id)?'style="background:#888"':''} onclick="likeFree(${c.id},${c.author_hash&&c.author_hash===myHash})">추천 ${cnt[c.id]||0}${mine.has(c.id)?" (눌렀음)":""}</button>${((myEmail===ADMIN_EMAIL||myIsAdmin)||(c.author_hash&&c.author_hash===myHash))?` <button class="act" style="background:#a33" onclick="delFree(${c.id})">삭제</button>`:""}</div>`).join(""):'<div class="card">아직 글이 없습니다.</div>';
 }
 async function postFree(){
   const title=document.getElementById("f-title").value.trim(), body=document.getElementById("f-body").value.trim();
