@@ -108,12 +108,32 @@ async function loadComplaints(){
   let d; try{ const r = await fetch(SUPABASE_URL+"/rest/v1/complaints?select=*&visibility=eq.public&order=created_at.desc",{headers:HPUB()}); d = await r.json(); if(!Array.isArray(d)) throw 0; }catch(e){ document.getElementById("complaints").innerHTML='<div class="card">글을 불러오지 못했습니다. 새로고침해 주세요.</div>'; return; }
   document.getElementById("complaints").innerHTML = d.length ? d.map(c=>`<div class="card"><h3>${esc(c.title)}</h3><p class="meta">익명 · ${fmt(c.created_at)}</p><p>${esc(c.body).replace(/\n/g,"<br>")}</p>${media(c.attachment_url)}${c.reply?`<div style="background:#eef4fa;border-radius:8px;padding:12px"><b>임원 답변</b> <span class="meta">${c.replied_at?fmt(c.replied_at):""}</span><p>${esc(c.reply).replace(/\n/g,"<br>")}</p></div>`:""}</div>`).join("") : '<div class="card">아직 공개 글이 없습니다.</div>';
 }
-async function hashPw(pw){ const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("hwail:"+pw)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
+let myEmail=localStorage.getItem("sb_email")||"", myId=localStorage.getItem("sb_uid")||"", myVehicle=localStorage.getItem("sb_vehicle")||"";
+function setSession(d,email){ token=d.access_token; myEmail=email; myId=d.user?d.user.id:""; localStorage.setItem("sb_token",token); localStorage.setItem("sb_email",email); localStorage.setItem("sb_uid",myId); }
+async function myProfile(){ if(!myId) return null; const r=await fetch(SUPABASE_URL+"/rest/v1/profiles?select=*&id=eq."+myId,{headers:H()}); const d=await r.json(); return Array.isArray(d)&&d[0]?d[0]:null; }
+async function refreshStatus(){ const el=document.getElementById("m-status"); const hs=document.getElementById("login-state"); const set=t=>{if(el)el.textContent=t; if(hs)hs.textContent=t;}; if(!token){set("로그인 안 됨");return;} if(myEmail===ADMIN_EMAIL){set("관리자로 로그인 중");return;} const pr=await myProfile(); if(pr){myVehicle=pr.vehicle;localStorage.setItem("sb_vehicle",myVehicle);set(pr.vehicle+"호 회원으로 로그인 중"+(pr.approved?" (승인됨)":" (승인 대기 중)"));} else set("로그인 중"); }
+async function memberSignup(){
+  const v=document.getElementById("m-vehicle").value.trim(), pw=document.getElementById("m-pass").value;
+  if(!v||!pw) return alert("차량번호와 비밀번호를 적어주세요.");
+  const email=v+"@hwail.board";
+  const r=await fetch(SUPABASE_URL+"/auth/v1/signup",{method:"POST",headers:HPUB(),body:JSON.stringify({email,password:pw})});
+  const d=await r.json(); if(!r.ok) return alert("가입 신청 실패: 이미 가입된 차량번호일 수 있습니다.");
+  if(d.access_token){ setSession(d,email); await fetch(SUPABASE_URL+"/rest/v1/profiles",{method:"POST",headers:H(),body:JSON.stringify({id:myId,vehicle:v})}); }
+  alert("가입 신청이 됐습니다. 관리자 승인을 기다려주세요."); refreshStatus();
+}
+async function memberLogin(){
+  const v=document.getElementById("m-vehicle").value.trim(), pw=document.getElementById("m-pass").value;
+  if(!v||!pw) return alert("차량번호와 비밀번호를 적어주세요.");
+  const email=v+"@hwail.board";
+  const r=await fetch(SUPABASE_URL+"/auth/v1/token?grant_type=password",{method:"POST",headers:HPUB(),body:JSON.stringify({email,password:pw})});
+  const d=await r.json(); if(!r.ok) return alert("로그인 실패: 차량번호와 비밀번호를 확인하세요.");
+  setSession(d,email); alert("로그인됐습니다."); refreshStatus(); loadNotices();
+}
 async function loadMine(){
-  const pw=document.getElementById("my-pass").value; if(!pw) return alert("비밀번호를 적어주세요.");
-  const r=await fetch(SUPABASE_URL+"/rest/v1/rpc/my_complaints",{method:"POST",headers:H(),body:JSON.stringify({p_hash:await hashPw(pw)})});
+  if(!token||!myId) return alert("먼저 회원 로그인하세요.");
+  const r=await fetch(SUPABASE_URL+"/rest/v1/complaints?select=*&author_id=eq."+myId+"&order=created_at.desc",{headers:H()});
   const d=await r.json();
-  document.getElementById("mine").innerHTML = (Array.isArray(d)&&d.length) ? d.map(c=>`<div style="border-top:1px solid #ddd;padding:10px 0"><b>${esc(c.title)}</b> <span class="meta">${fmt(c.created_at)}</span><p>${esc(c.body).replace(/\n/g,"<br>")}</p>${media(c.attachment_url)}${c.reply?`<div style="background:#eef4fa;border-radius:8px;padding:12px"><b>임원 답변</b><p>${esc(c.reply).replace(/\n/g,"<br>")}</p></div>`:'<p class="meta">아직 답변이 없습니다.</p>'}</div>`).join("") : '<p class="meta">이 비밀번호로 쓴 글이 없습니다.</p>';
+  document.getElementById("mine").innerHTML = (Array.isArray(d)&&d.length) ? d.map(c=>`<div style="border-top:1px solid #ddd;padding:10px 0"><b>${esc(c.title)}</b> <span class="meta">${c.visibility==="private"?"비공개":"공개"} · ${fmt(c.created_at)}</span><p>${esc(c.body).split("\n").join("<br>")}</p>${media(c.attachment_url)}${c.reply?`<div style="background:#eef4fa;border-radius:8px;padding:12px"><b>임원 답변</b><p>${esc(c.reply).split("\n").join("<br>")}</p></div>`:'<p class="meta">아직 답변이 없습니다.</p>'}</div>`).join("") : '<p class="meta">쓴 글이 없습니다.</p>';
 }
 async function postComplaint(){
   const title=document.getElementById("c-title").value.trim(), body=document.getElementById("c-body").value.trim(), visibility=document.getElementById("c-vis").value;
