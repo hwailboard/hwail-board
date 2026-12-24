@@ -210,7 +210,26 @@ async function loadFree(){ myHash=await hashId();
   const cnt={}, mine=new Set();
   (Array.isArray(likes)?likes:[]).forEach(l=>{cnt[l.post_id]=(cnt[l.post_id]||0)+1; if(l.user_id===myId)mine.add(l.post_id);});
   if(freeSort==="like") posts.sort((a,b)=>(cnt[b.id]||0)-(cnt[a.id]||0)||new Date(b.created_at)-new Date(a.created_at));
-  document.getElementById("free-posts").innerHTML=posts.length?posts.map(c=>`<div class="card"><h3 style="cursor:pointer" onclick="document.getElementById('free-${c.id}').classList.toggle('hidden')">${esc(c.title)} <span class="meta">추천 ${cnt[c.id]||0} · ${fmt(c.created_at)}</span></h3><div id="free-${c.id}" class="hidden"><p class="meta">익명</p><p>${esc(c.body).split("\n").join("<br>")}</p>${media(c.attachment_url)}<button class="act" ${mine.has(c.id)?'style="background:#888"':''} onclick="likeFree(${c.id},${c.author_hash&&c.author_hash===myHash})">추천 ${cnt[c.id]||0}${mine.has(c.id)?" (눌렀음)":""}</button>${((myEmail===ADMIN_EMAIL||myIsAdmin)||(c.author_hash&&c.author_hash===myHash))?` <button class="act" style="background:#a33" onclick="delFree(${c.id})">삭제</button>`:""}</div></div>`).join(""):'<div class="card">아직 글이 없습니다.</div>';
+  document.getElementById("free-posts").innerHTML=posts.length?posts.map(c=>`<div class="card"><h3 style="cursor:pointer" onclick="document.getElementById('free-${c.id}').classList.toggle('hidden')">${esc(c.title)} <span class="meta">추천 ${cnt[c.id]||0} · ${fmt(c.created_at)}</span></h3><div id="free-${c.id}" class="hidden"><p class="meta">익명</p><p>${esc(c.body).split("\n").join("<br>")}</p>${media(c.attachment_url)}<button class="act" ${mine.has(c.id)?'style="background:#888"':''} onclick="likeFree(${c.id},${c.author_hash&&c.author_hash===myHash})">추천 ${cnt[c.id]||0}${mine.has(c.id)?" (눌렀음)":""}</button>${((myEmail===ADMIN_EMAIL||myIsAdmin)||(c.author_hash&&c.author_hash===myHash))?` <button class="act" style="background:#a33" onclick="delFree(${c.id})">삭제</button>`:""}<div id="comments-${c.id}"></div><input id="cm-${c.id}" placeholder="댓글 (로그인한 회원만)"><button class="act" onclick="postComment(${c.id})">댓글 달기</button></div></div>`).join(""):'<div class="card">아직 글이 없습니다.</div>'; posts.forEach(c=>loadComments(c));
+}
+
+const NICK_A=["빨간","달리는","졸린","용감한","조용한","배고픈","신나는","느긋한","날쌘","든든한","웃는","씩씩한"];
+const NICK_B=["등짝","코끼리","고등어","너구리","참돔","갈매기","문어","고래","거북이","펭귄","상어","오징어"];
+function nick(hash,postId){ let n=0; const t=hash+":"+postId; for(const ch of t)n=(n*31+ch.charCodeAt(0))>>>0; return NICK_A[n%NICK_A.length]+NICK_B[Math.floor(n/NICK_A.length)%NICK_B.length]+(n%97); }
+async function loadComments(post){
+  const el=document.getElementById("comments-"+post.id); if(!el)return;
+  const r=await fetchT(SUPABASE_URL+"/rest/v1/free_comments?select=*&post_id=eq."+post.id+"&order=created_at.asc",{headers:HPUB()});
+  const d=await r.json();
+  el.innerHTML=(Array.isArray(d)&&d.length)?d.map(cm=>`<p style="border-top:1px solid #eee;padding:8px 0"><b>${nick(cm.author_hash||"",post.id)}</b>${post.author_hash&&cm.author_hash===post.author_hash?' <span class="meta">(작성자)</span>':""} <span class="meta">${fmt(cm.created_at)}</span><br>${esc(cm.body)}</p>`).join(""):'<p class="meta">댓글이 없습니다.</p>';
+}
+async function postComment(postId){
+  const body=document.getElementById("cm-"+postId).value.trim();
+  if(!body) return alert("댓글 내용을 적어주세요.");
+  if(!token||!myId) return alert("댓글은 회원 로그인 후 가능합니다.");
+  const pr=await myProfile(); if(myEmail!==ADMIN_EMAIL&&!(pr&&pr.approved)) return alert("관리자 승인 후 댓글을 달 수 있습니다.");
+  const r=await fetch(SUPABASE_URL+"/rest/v1/free_comments",{method:"POST",headers:H(),body:JSON.stringify({post_id:postId,body,author_hash:await hashId()})});
+  if(!r.ok) return alert("댓글을 달지 못했습니다.");
+  loadFree();
 }
 async function postFree(){
   const title=document.getElementById("f-title").value.trim(), body=document.getElementById("f-body").value.trim();
