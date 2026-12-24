@@ -119,6 +119,17 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   ["home","notice","faq","board","free","admin"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==b.dataset.tab));
 });
 let noticesCache=[], editingId=null;
+
+function acctBtn(body){
+  const m=(body||"").match(/\d[\d-]{8,}\d/g);
+  if(!m) return "";
+  return [...new Set(m)].map(a=>`<p><button class="act" onclick="copyAcct('${a}')">계좌번호 복사 (${a})</button></p>`).join("");
+}
+async function copyAcct(a){
+  const num=a.replace(/-/g,"");
+  try{ await navigator.clipboard.writeText(num); alert("계좌번호가 복사됐습니다: "+num); }
+  catch(e){ prompt("복사하세요",num); }
+}
 async function loadNotices(){
   let d; try{ const r = await fetchT(SUPABASE_URL+"/rest/v1/notices?select=*&order=created_at.desc",{headers:HPUB()}); d = await r.json(); if(!Array.isArray(d)) throw 0; }catch(e){ document.getElementById("notices").innerHTML='<div class="card">공지를 불러오지 못했습니다. 새로고침해 주세요.</div>'; return; }
   noticesCache=d; document.getElementById("notices").innerHTML = d.length ? d.map(n=>`<div class="card"><h3>${esc(n.title)}</h3><p class="meta">${fmt(n.created_at)}</p><p>${esc(n.body).replace(/\n/g,"<br>")}</p>${media(n.attachment_url)}${(myEmail===ADMIN_EMAIL||myIsAdmin)?`<button class="act" onclick="editNotice(${n.id})">수정</button> <button class="act" style="background:#a33" onclick="delNotice(${n.id})">삭제</button>`:""}</div>`).join("") : '<div class="card">아직 공지가 없습니다.</div>';
