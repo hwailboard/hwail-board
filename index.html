@@ -90,7 +90,7 @@ button.act{background:#1f4e79;color:#fff;border:0;padding:12px 20px;border-radiu
 <label class="meta"><input type="checkbox" id="n-clear" style="width:auto"> 기존 첨부 제거</label>
 <button class="act" id="n-submit" onclick="postNotice()">공지 올리기</button> <button class="act hidden" id="n-cancel" style="background:#888" onclick="cancelEdit()">수정 취소</button></div>
 <div class="card"><h3>권한 위임·인수인계</h3><p>후임자가 회원가입하면 위 회원 목록에서 "관리자 임명"을 누르세요. 임명된 관리자는 공지 작성·수정·삭제, 회원 승인, 다른 관리자 임명·해제를 모두 할 수 있습니다.</p><p>완전히 넘길 때는 게시판 계정도 함께 넘기세요. 전용 Gmail(hwail.board@gmail.com), GitHub(hwailboard), Supabase 계정의 비밀번호를 후임자가 바꾸면 인수인계가 끝납니다. 넘긴 뒤에는 본인 관리자 권한을 해제하세요.</p></div>
-<div class="card"><h3>회원가입 승인</h3><div id="member-list"></div></div>
+<div class="card"><h3>회원 목록·가입 승인</h3><div id="member-list"></div></div>
 <div class="card"><h3>건의·불만 관리 (답변·삭제)</h3><div id="private-list"></div></div>
 <button class="act" onclick="logout()">로그아웃</button>
 </div>
@@ -167,6 +167,7 @@ async function login(){
 }
 function logout(){ token=""; ["sb_token","sb_email","sb_uid","sb_vehicle"].forEach(k=>localStorage.removeItem(k)); location.reload(); }
 async function approveMember(id,ok){ const r= ok? await fetch(SUPABASE_URL+"/rest/v1/profiles?id=eq."+id,{method:"PATCH",headers:H(),body:JSON.stringify({approved:true})}) : await fetch(SUPABASE_URL+"/rest/v1/profiles?id=eq."+id,{method:"DELETE",headers:H()}); if(!r.ok)return alert("처리 실패"); showAdmin(); }
+async function removeMember(id,v){ if(!confirm(v+"호 회원을 탈퇴 처리할까요?"))return; const r=await fetch(SUPABASE_URL+"/rest/v1/profiles?id=eq."+id,{method:"DELETE",headers:H()}); if(!r.ok)return alert("처리 실패"); showAdmin(); }
 async function toggleAdmin(id,on){ const r=await fetch(SUPABASE_URL+"/rest/v1/profiles?id=eq."+id,{method:"PATCH",headers:H(),body:JSON.stringify({is_admin:on,approved:true})}); if(!r.ok)return alert("처리 실패"); showAdmin(); }
 async function adminBadge(){ if(!token||!(myEmail===ADMIN_EMAIL||myIsAdmin))return; const [a,b]=await Promise.all([fetch(SUPABASE_URL+"/rest/v1/profiles?select=id&approved=eq.false",{headers:H()}).then(r=>r.json()).catch(()=>[]),fetch(SUPABASE_URL+"/rest/v1/complaints?select=id&reply=is.null",{headers:H()}).then(r=>r.json()).catch(()=>[])]); const n=(Array.isArray(a)?a.length:0)+(Array.isArray(b)?b.length:0); const el=document.getElementById("admin-badge"); if(el)el.textContent=n?("("+n+")"):""; }
 async function showAdmin(){ adminBadge();
@@ -176,7 +177,7 @@ async function showAdmin(){ adminBadge();
   loadNotices();
   const mr=await fetch(SUPABASE_URL+"/rest/v1/profiles?select=*&order=created_at.desc",{headers:H()});
   const md=await mr.json();
-  document.getElementById("member-list").innerHTML = (Array.isArray(md)&&md.length) ? md.map(m=>`<p><b>${esc(m.vehicle)}호</b> <span class="meta">${m.approved?"승인됨":"승인 대기"} · ${fmt(m.created_at)}</span> ${m.is_admin?'<span class="meta">관리자</span>':""} <button class="act" onclick="toggleAdmin('${m.id}',${m.is_admin?'false':'true'})">${m.is_admin?"관리자 해제":"관리자 임명"}</button> ${m.approved?"":`<button class="act" onclick="approveMember('${m.id}',true)">승인</button> <button class="act" style="background:#a33" onclick="approveMember('${m.id}',false)">거절</button>`}</p>`).join("") : "가입 신청이 없습니다.";
+  document.getElementById("member-list").innerHTML = (Array.isArray(md)&&md.length) ? md.map(m=>`<p><b>${esc(m.vehicle)}호</b> <span class="meta">${m.approved?"승인됨":"승인 대기"} · ${fmt(m.created_at)}</span> ${m.is_admin?'<span class="meta">관리자</span>':""} <button class="act" onclick="toggleAdmin('${m.id}',${m.is_admin?'false':'true'})">${m.is_admin?"관리자 해제":"관리자 임명"}</button> ${m.approved?"":`<button class="act" onclick="approveMember('${m.id}',true)">승인</button> <button class="act" style="background:#a33" onclick="approveMember('${m.id}',false)">거절</button>`} <button class="act" style="background:#a33" onclick="removeMember('${m.id}','${esc(m.vehicle)}')">탈퇴 처리</button></p>`).join("") : "가입 신청이 없습니다.";
   const r=await fetch(SUPABASE_URL+"/rest/v1/complaints?select=*&order=created_at.desc",{headers:H()});
   const d=await r.json();
   document.getElementById("private-list").innerHTML = d.length ? d.map(c=>`<div style="border-top:1px solid #ddd;padding:10px 0"><p><b>${esc(c.title)}</b> <span class="meta">${c.vehicle?esc(c.vehicle)+"호 · ":""}${c.visibility==="private"?"비공개":"공개"} · ${fmt(c.created_at)}</span><br>${esc(c.body).replace(/\n/g,"<br>")}</p><textarea id="reply-${c.id}" rows="3" placeholder="답변 내용">${esc(c.reply||"")}</textarea><button class="act" onclick="saveReply(${c.id})">답변 저장</button> <button class="act" style="background:#a33" onclick="delComplaint(${c.id})">글 삭제</button></div>`).join("") : "글이 없습니다.";
