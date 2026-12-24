@@ -129,16 +129,22 @@ button.act{background:#1f4e79;color:#fff;border:0;padding:12px 20px;border-radiu
 <button class="act" onclick="login()">로그인</button>
 </div>
 <div id="admin-box" class="hidden">
-<div class="card"><h3>관리자 자료</h3><iframe src="https://drive.google.com/embeddedfolderview?id=1-l4uEs3f8qSQUheXSOsWx5QdbP8n-SpE#grid" style="width:70%;height:260px;border:1px solid #ddd;border-radius:8px"></iframe></div>
-<div class="card"><h3>공지 올리기</h3>
+<div class="card">
+<button class="act" onclick="toggleSub('sub-data')">관리자 자료</button>
+<button class="act" onclick="toggleSub('sub-notice')">공지 올리기</button>
+<button class="act" onclick="toggleSub('sub-members')">회원 목록</button>
+<button class="act" onclick="toggleSub('sub-pending')">가입 대기</button>
+</div>
+<div class="card hidden" id="sub-data"><h3>관리자 자료</h3><iframe src="https://drive.google.com/embeddedfolderview?id=1-l4uEs3f8qSQUheXSOsWx5QdbP8n-SpE#grid" style="width:70%;height:260px;border:1px solid #ddd;border-radius:8px"></iframe></div>
+<div class="card hidden" id="sub-notice"><h3>공지 올리기</h3>
 <input id="n-title" placeholder="제목 (예: 공병 상차 가능 종류)">
 <textarea id="n-body" rows="6" placeholder="내용"></textarea>
 <input id="n-file" type="file">
 <input id="n-link" placeholder="구글 시트 주소 (선택, 표가 펼쳐져 보입니다)">
 <label class="meta"><input type="checkbox" id="n-clear" style="width:auto"> 기존 첨부 제거</label>
 <button class="act" id="n-submit" onclick="postNotice()">공지 올리기</button> <button class="act hidden" id="n-cancel" style="background:#888" onclick="cancelEdit()">수정 취소</button></div>
-<div class="card"><h3>권한 위임·인수인계</h3><p>후임자가 회원가입하면 위 회원 목록에서 "관리자 임명"을 누르세요. 임명된 관리자는 공지 작성·수정·삭제, 회원 승인, 다른 관리자 임명·해제를 모두 할 수 있습니다.</p><p>완전히 넘길 때는 게시판 계정도 함께 넘기세요. 전용 Gmail(hwail.board@gmail.com), GitHub(hwailboard), Supabase 계정의 비밀번호를 후임자가 바꾸면 인수인계가 끝납니다. 넘긴 뒤에는 본인 관리자 권한을 해제하세요.</p></div>
-<div class="card"><h3>회원 목록·가입 승인</h3><div id="member-list"></div></div>
+<div class="card hidden" id="sub-members"><h3>회원 목록</h3><div id="member-list"></div></div>
+<div class="card hidden" id="sub-pending"><h3>가입 대기</h3><div id="pending-list"></div></div>
 <div class="card"><h3>건의·불만 관리 (답변·삭제)</h3><div id="private-list"></div></div>
 <button class="act" onclick="logout()">로그아웃</button>
 </div>
@@ -186,6 +192,7 @@ let myIsAdmin=false; let myEmail=localStorage.getItem("sb_email")||"", myId=loca
 function setSession(d,email){ token=d.access_token; myEmail=email; myId=d.user?d.user.id:""; localStorage.setItem("sb_token",token); localStorage.setItem("sb_email",email); localStorage.setItem("sb_uid",myId); }
 async function myProfile(){ if(!myId) return null; const r=await fetch(SUPABASE_URL+"/rest/v1/profiles?select=*&id=eq."+myId,{headers:H()}); const d=await r.json(); return Array.isArray(d)&&d[0]?d[0]:null; }
 const NAMES={"2208":"함충인","2209":"김경래","2213":"이상규","2214":"정지봉","2217":"최성문","2219":"유기형","2221":"손영기","2224":"공명석","2226":"선상수","2228":"이승현","2229":"주태형","2232":"정의재","2233":"박한민","2239":"정석진","2245":"남윤길","2247":"배진우","2248":"최재혁","2254":"박영덕","5469":"김동인","5476":"최태수","5488":"김무남","5523":"최화동","6645":"장명규","6664":"이윤복","9578":"김유희","9787":"이경후"};
+function toggleSub(id){document.getElementById(id).classList.toggle("hidden");}
 async function refreshStatus(){ const el=document.getElementById("m-status"); const hs=document.getElementById("login-state"); const set=t=>{if(el)el.textContent=t; if(hs)hs.textContent=t;}; if(!token){set("로그인 안 됨");document.getElementById("login-card").classList.remove("hidden");document.getElementById("welcome-card").classList.add("hidden");return;} const pr0=await myProfile(); myIsAdmin=!!(pr0&&pr0.is_admin); if((myEmail===ADMIN_EMAIL||myIsAdmin)){set("관리자로 로그인 중");document.getElementById("login-card").classList.add("hidden");document.getElementById("welcome-card").classList.remove("hidden");document.getElementById("welcome-text").textContent="관리자님 수고하십니다."; showAdmin(); loadNotices(); adminBadge(); return;} const pr=await myProfile(); if(pr){myVehicle=pr.vehicle;document.getElementById("login-card").classList.add("hidden");const wc=document.getElementById("welcome-card");wc.classList.remove("hidden");document.getElementById("welcome-text").textContent=(NAMES[pr.vehicle]?NAMES[pr.vehicle]+" 회원님 환영합니다.":pr.vehicle+"호 회원님 환영합니다.")+(pr.approved?"":" (승인 대기 중)");localStorage.setItem("sb_vehicle",myVehicle);set(pr.vehicle+"호 회원으로 로그인 중"+(pr.approved?" (승인됨)":" (승인 대기 중)"));} else set("로그인 중"); }
 async function memberSignup(){
   const v=document.getElementById("m-vehicle").value.trim(), pw=document.getElementById("m-pass").value;
@@ -238,12 +245,15 @@ async function showAdmin(){ adminBadge();
   loadNotices();
   const mr=await fetch(SUPABASE_URL+"/rest/v1/profiles?select=*&order=created_at.desc",{headers:H()});
   const md=await mr.json();
-  document.getElementById("member-list").innerHTML = (Array.isArray(md)&&md.length) ? md.map(m=>`<p><b>${esc(m.vehicle)}호</b> <span class="meta">${m.approved?"승인됨":"승인 대기"} · ${fmt(m.created_at)}</span> ${m.is_admin?'<span class="meta">관리자</span>':""} <button class="act" onclick="toggleAdmin('${m.id}',${m.is_admin?'false':'true'})">${m.is_admin?"관리자 해제":"관리자 임명"}</button> ${m.approved?"":`<button class="act" onclick="approveMember('${m.id}',true)">승인</button> <button class="act" style="background:#a33" onclick="approveMember('${m.id}',false)">거절</button>`} <button class="act" style="background:#a33" onclick="removeMember('${m.id}','${esc(m.vehicle)}')">탈퇴 처리</button></p>`).join("") : "가입 신청이 없습니다.";
+  const row=m=>`<p><b>${esc(m.vehicle)}호</b> <span class="meta">${m.approved?"승인됨":"승인 대기"} · ${fmt(m.created_at)}</span> ${m.is_admin?'<span class="meta">관리자</span>':""} <button class="act" onclick="toggleAdmin('${m.id}',${m.is_admin?'false':'true'})">${m.is_admin?"관리자 해제":"관리자 임명"}</button> ${m.approved?"":`<button class="act" onclick="approveMember('${m.id}',true)">승인</button> <button class="act" style="background:#a33" onclick="approveMember('${m.id}',false)">거절</button>`} <button class="act" style="background:#a33" onclick="removeMember('${m.id}','${esc(m.vehicle)}')">탈퇴 처리</button></p>`;
+  const all=Array.isArray(md)?md:[];
+  document.getElementById("member-list").innerHTML=all.filter(m=>m.approved).map(row).join("")||"회원이 없습니다.";
+  document.getElementById("pending-list").innerHTML=all.filter(m=>!m.approved).map(row).join("")||"가입 대기 중인 신청이 없습니다.";
   const r=await fetch(SUPABASE_URL+"/rest/v1/complaints?select=*&order=created_at.desc",{headers:H()});
   const d=await r.json();
   document.getElementById("private-list").innerHTML = d.length ? d.map(c=>`<div style="border-top:1px solid #ddd;padding:10px 0"><p><b>${esc(c.title)}</b> <span class="meta">${c.vehicle?esc(c.vehicle)+"호 · ":""}${c.visibility==="private"?"비공개":"공개"} · ${fmt(c.created_at)}</span><br>${esc(c.body).replace(/\n/g,"<br>")}</p><textarea id="reply-${c.id}" rows="3" placeholder="답변 내용">${esc(c.reply||"")}</textarea><button class="act" onclick="saveReply(${c.id})">답변 저장</button> <button class="act" style="background:#a33" onclick="delComplaint(${c.id})">글 삭제</button></div>`).join("") : "글이 없습니다.";
 }
-function editNotice(id){ document.getElementById("n-file").value=""; const n=noticesCache.find(x=>x.id===id); if(!n)return; editingId=id; document.getElementById("n-title").value=n.title; document.getElementById("n-body").value=n.body; document.getElementById("n-link").value=(n.attachment_url&&n.attachment_url.includes("docs.google.com"))?n.attachment_url:""; document.getElementById("n-submit").textContent="수정 저장"; document.getElementById("n-cancel").classList.remove("hidden"); document.querySelector('[data-tab="admin"]').click(); }
+function editNotice(id){ document.getElementById("n-file").value=""; const n=noticesCache.find(x=>x.id===id); if(!n)return; editingId=id; document.getElementById("n-title").value=n.title; document.getElementById("n-body").value=n.body; document.getElementById("n-link").value=(n.attachment_url&&n.attachment_url.includes("docs.google.com"))?n.attachment_url:""; document.getElementById("n-submit").textContent="수정 저장"; document.getElementById("n-cancel").classList.remove("hidden"); document.querySelector('[data-tab="admin"]').click(); document.getElementById("sub-notice").classList.remove("hidden"); }
 function cancelEdit(){ editingId=null; document.getElementById("n-file").value=""; document.getElementById("n-link").value=""; document.getElementById("n-title").value=""; document.getElementById("n-body").value=""; document.getElementById("n-submit").textContent="공지 올리기"; document.getElementById("n-cancel").classList.add("hidden"); }
 async function postNotice(){
   const title=document.getElementById("n-title").value.trim(), body=document.getElementById("n-body").value.trim();
