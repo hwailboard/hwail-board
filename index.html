@@ -195,15 +195,15 @@ async function delNotice(id){ if(!confirm("이 공지를 삭제할까요?"))retu
 async function saveReply(id){ const reply=document.getElementById("reply-"+id).value.trim(); const r=await fetch(SUPABASE_URL+"/rest/v1/complaints?id=eq."+id,{method:"PATCH",headers:H(),body:JSON.stringify({reply,replied_at:new Date().toISOString()})}); if(!r.ok)return alert("답변 저장 실패"); alert("답변을 저장했습니다."); loadComplaints(); }
 async function delComplaint(id){ if(!confirm("이 글을 삭제할까요?"))return; const r=await fetch(SUPABASE_URL+"/rest/v1/complaints?id=eq."+id,{method:"DELETE",headers:H()}); if(!r.ok)return alert("삭제 실패"); showAdmin(); loadComplaints(); }
 loadNotices(); loadComplaints();
-let freeSort="new";
-async function loadFree(){
+let freeSort="new", myHash=""; async function hashId(){ if(!myId)return ""; const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("hwail-free-"+myId)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
+async function loadFree(){ myHash=await hashId();
   const [pr,lr]=await Promise.all([fetchT(SUPABASE_URL+"/rest/v1/free_posts?select=*&order=created_at.desc",{headers:HPUB()}),fetchT(SUPABASE_URL+"/rest/v1/free_likes?select=*",{headers:HPUB()})]);
   let posts=await pr.json(), likes=await lr.json();
   if(!Array.isArray(posts)){document.getElementById("free-posts").innerHTML='<div class="card">글을 불러오지 못했습니다.</div>';return;}
   const cnt={}, mine=new Set();
   (Array.isArray(likes)?likes:[]).forEach(l=>{cnt[l.post_id]=(cnt[l.post_id]||0)+1; if(l.user_id===myId)mine.add(l.post_id);});
   if(freeSort==="like") posts.sort((a,b)=>(cnt[b.id]||0)-(cnt[a.id]||0)||new Date(b.created_at)-new Date(a.created_at));
-  document.getElementById("free-posts").innerHTML=posts.length?posts.map(c=>`<div class="card"><h3>${esc(c.title)}</h3><p class="meta">익명 · ${fmt(c.created_at)}</p><p>${esc(c.body).split("\n").join("<br>")}</p>${media(c.attachment_url)}<button class="act" ${mine.has(c.id)?'style="background:#888"':''} onclick="likeFree(${c.id})">추천 ${cnt[c.id]||0}${mine.has(c.id)?" (눌렀음)":""}</button>${(myEmail===ADMIN_EMAIL||myIsAdmin)?` <button class="act" style="background:#a33" onclick="delFree(${c.id})">삭제</button>`:""}</div>`).join(""):'<div class="card">아직 글이 없습니다.</div>';
+  document.getElementById("free-posts").innerHTML=posts.length?posts.map(c=>`<div class="card"><h3>${esc(c.title)}</h3><p class="meta">익명 · ${fmt(c.created_at)}</p><p>${esc(c.body).split("\n").join("<br>")}</p>${media(c.attachment_url)}<button class="act" ${mine.has(c.id)?'style="background:#888"':''} onclick="likeFree(${c.id},${c.author_hash&&c.author_hash===myHash})">추천 ${cnt[c.id]||0}${mine.has(c.id)?" (눌렀음)":""}</button>${(myEmail===ADMIN_EMAIL||myIsAdmin)?` <button class="act" style="background:#a33" onclick="delFree(${c.id})">삭제</button>`:""}</div>`).join(""):'<div class="card">아직 글이 없습니다.</div>';
 }
 async function postFree(){
   const title=document.getElementById("f-title").value.trim(), body=document.getElementById("f-body").value.trim();
@@ -211,14 +211,15 @@ async function postFree(){
   if(!token) return alert("글쓰기는 회원 로그인 후 가능합니다. 건의·불만 탭에서 로그인하세요.");
   const pr=await myProfile(); if(myEmail!==ADMIN_EMAIL&&!(pr&&pr.approved)) return alert("관리자 승인 후 글을 쓸 수 있습니다.");
   let attachment_url=null; try{ attachment_url=await uploadFile(document.getElementById("f-file")); }catch(e){ return alert("파일 올리기 실패"); }
-  const r=await fetch(SUPABASE_URL+"/rest/v1/free_posts",{method:"POST",headers:H(),body:JSON.stringify({title,body,attachment_url})});
+  const r=await fetch(SUPABASE_URL+"/rest/v1/free_posts",{method:"POST",headers:H(),body:JSON.stringify({title,body,attachment_url,author_hash:await hashId()})});
   if(!r.ok) return alert("올리지 못했습니다.");
   alert("올렸습니다."); document.getElementById("f-title").value=""; document.getElementById("f-body").value=""; document.getElementById("f-file").value=""; loadFree();
 }
-async function likeFree(id){
+async function likeFree(id,own){
   if(!token||!myId) return alert("추천은 회원 로그인 후 가능합니다.");
-  const r=await fetch(SUPABASE_URL+"/rest/v1/free_likes",{method:"POST",headers:H(),body:JSON.stringify({post_id:id,user_id:myId})});
-  if(!r.ok) return alert("이미 추천한 글입니다.");
+  if(own) return alert("본인의 글에는 추천할 수 없습니다.");
+  let r=await fetch(SUPABASE_URL+"/rest/v1/free_likes",{method:"POST",headers:H(),body:JSON.stringify({post_id:id,user_id:myId})});
+  if(!r.ok){ r=await fetch(SUPABASE_URL+"/rest/v1/free_likes?post_id=eq."+id+"&user_id=eq."+myId,{method:"DELETE",headers:H()}); if(!r.ok) return alert("처리하지 못했습니다."); }
   loadFree();
 }
 async function delFree(id){ if(!confirm("이 글을 삭제할까요?"))return; const r=await fetch(SUPABASE_URL+"/rest/v1/free_posts?id=eq."+id,{method:"DELETE",headers:H()}); if(!r.ok)return alert("삭제 실패"); loadFree(); }
