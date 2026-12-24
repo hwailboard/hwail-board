@@ -164,7 +164,7 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
 let noticesCache=[], editingId=null;
 
 function acctBtn(body){
-  const m=(body||"").match(/\d[\d-]{8,}\d/g);
+  const m=((body||"").match(/\d[\d-]{8,}\d/g)||[]).filter(a=>a.replace(/-/g,"").length>=10&&!a.startsWith("0"));
   if(!m) return "";
   return [...new Set(m)].map(a=>`<p><button class="act" onclick="copyAcct('${a}')">계좌번호 복사 (${a})</button></p>`).join("");
 }
@@ -175,7 +175,7 @@ async function copyAcct(a){
 }
 async function loadNotices(){
   let d; try{ const r = await fetchT(SUPABASE_URL+"/rest/v1/notices?select=*&order=created_at.desc",{headers:HPUB()}); d = await r.json(); if(!Array.isArray(d)) throw 0; }catch(e){ document.getElementById("notices").innerHTML='<div class="card">공지를 불러오지 못했습니다. 새로고침해 주세요.</div>'; return; }
-  noticesCache=d; document.getElementById("notices").innerHTML = d.length ? d.map(n=>`<div class="card"><h3>${esc(n.title)}</h3><p class="meta">${fmt(n.created_at)}</p><p>${esc(n.body).replace(/\n/g,"<br>")}</p>${media(n.attachment_url)}${(myEmail===ADMIN_EMAIL||myIsAdmin)?`<button class="act" onclick="editNotice(${n.id})">수정</button> <button class="act" style="background:#a33" onclick="delNotice(${n.id})">삭제</button>`:""}</div>`).join("") : '<div class="card">아직 공지가 없습니다.</div>';
+  noticesCache=d; document.getElementById("notices").innerHTML = d.length ? d.map(n=>`<div class="card"><h3>${esc(n.title)}</h3><p class="meta">${fmt(n.created_at)}</p><p>${esc(n.body).replace(/\n/g,"<br>")}</p>${acctBtn(n.body)}${media(n.attachment_url)}${(myEmail===ADMIN_EMAIL||myIsAdmin)?`<button class="act" onclick="editNotice(${n.id})">수정</button> <button class="act" style="background:#a33" onclick="delNotice(${n.id})">삭제</button>`:""}</div>`).join("") : '<div class="card">아직 공지가 없습니다.</div>';
 }
 async function loadComplaints(){
   let d; try{ const r = await fetchT(SUPABASE_URL+"/rest/v1/complaints?select=*&visibility=eq.public&order=created_at.desc",{headers:HPUB()}); d = await r.json(); if(!Array.isArray(d)) throw 0; }catch(e){ document.getElementById("complaints").innerHTML='<div class="card">글을 불러오지 못했습니다. 새로고침해 주세요.</div>'; return; }
