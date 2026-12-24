@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>화일 개인차 차주회 게시판</title>
+<style>
+body{font-family:-apple-system,'Malgun Gothic',sans-serif;margin:0;background:#f5f5f5;color:#222}
+header{background:#1f4e79;color:#fff;padding:16px}
+main{max-width:760px;margin:0 auto;padding:12px}
+nav{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}
+nav button{flex:1;padding:12px;border:0;border-radius:8px;background:#ddd;font-size:16px}
+nav button.on{background:#1f4e79;color:#fff}
+.card{background:#fff;border-radius:10px;padding:16px;margin:10px 0;box-shadow:0 1px 3px #0002}
+.meta{color:#777;font-size:13px}
+input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border:1px solid #ccc;border-radius:8px;font-size:16px}
+button.act{background:#1f4e79;color:#fff;border:0;padding:12px 20px;border-radius:8px;font-size:16px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header><h1 style="margin:0;font-size:20px">화일 개인차 차주회</h1></header>
+<main>
+<nav>
+<button data-tab="notice" class="on">공지</button>
+<button data-tab="faq">회칙·질문</button>
+<button data-tab="board">건의·불만</button>
+<button data-tab="admin">관리자</button>
+</nav>
+
+<section id="tab-notice"><div id="notices">불러오는 중…</div></section>
+
+<section id="tab-faq" class="hidden">
+<div class="card"><h3>회비는 얼마인가요?</h3><p>월 20,000원입니다. 총무는 매월 말일 통장 입출금과 회비·공병값 환수금 미납 현황을 전체 공지합니다.</p></div>
+<div class="card"><h3>공차복귀 빈차 인정은 어떻게 되나요?</h3><p>시내 1회, 대구·안동·대전·남대전 2회, 장거리 3회입니다. 누적 횟수가 많을수록 배차에서 우선합니다. 하루 2회전 이상 중 한 번이라도 공병을 상차하면 빈차 인정이 없습니다. 전부 공차복귀일 때만 합산 인정됩니다. 예외: 장거리 새벽바리에서 공병 상차 후 당일 시내 추가 운행을 공차복귀하면 1회 인정됩니다.</p></div>
+<div class="card"><h3>07:30에 지각하면 어떻게 되나요?</h3><p>최후순위가 되고, 당일 자재 배정에서 제외됩니다.</p></div>
+<div class="card"><h3>새벽바리 공병 상차 순서는요?</h3><p>도착 순입니다. 앞순위가 아직 상차하지 않았으면 후순위는 상차할 수 없습니다. 위반해 부정 상차하면 상조회가 피해 차량에 공병값 전액을 먼저 지급하고, 위반 회원은 7일 이내에 환수해야 합니다. 미납 시 월말 공지되고 지원금 대상에서 제외됩니다.</p></div>
+<div class="card"><h3>동일 지점 공병 상차는 누가 먼저인가요?</h3><p>공장 제품 상차를 먼저 완료한 차량이 우선입니다. 지연되면 안내하고 양보해야 합니다.</p></div>
+<div class="card"><h3>신규 가입비와 퇴사 정산은 어떻게 계산하나요?</h3><p>가입비는 가입일 기준 전월 말일 통장 잔액을 기존 회원 수로 나눈 금액에서 만원 미만을 절사합니다. 퇴사 정산도 퇴사일 기준 전월 말일 잔액을 전체 회원 수로 나눠 만원 미만을 절사합니다.</p></div>
+<div class="card"><h3>지원금은 언제 나오나요?</h3><p>차량사고나 병원 한 달 이상 입원 시 50만원입니다. 공병값 환수금 미납자는 제외됩니다.</p></div>
+<div class="card"><h3>회의는 얼마나 자주 열리나요?</h3><p>분기 1회가 원칙입니다.</p></div>
+</section>
+
+<section id="tab-board" class="hidden">
+<div class="card">
+<h3>익명으로 글쓰기</h3>
+<input id="c-title" placeholder="제목">
+<textarea id="c-body" rows="5" placeholder="내용"></textarea>
+<select id="c-vis"><option value="public">공개 (모두 볼 수 있음)</option><option value="private">비공개 (임원만 볼 수 있음)</option></select>
+<button class="act" onclick="postComplaint()">올리기</button>
+<p class="meta">이름은 적지 않아도 됩니다.</p>
+</div>
+<div id="complaints">불러오는 중…</div>
+</section>
+
+<section id="tab-admin" class="hidden">
+<div class="card" id="login-box">
+<h3>관리자 로그인</h3>
+<input id="a-email" type="email" placeholder="이메일">
+<input id="a-pass" type="password" placeholder="비밀번호">
+<button class="act" onclick="login()">로그인</button>
+</div>
+<div id="admin-box" class="hidden">
+<div class="card"><h3>공지 올리기</h3>
+<input id="n-title" placeholder="제목 (예: 공병 상차 가능 종류)">
+<textarea id="n-body" rows="6" placeholder="내용"></textarea>
+<button class="act" onclick="postNotice()">공지 올리기</button></div>
+<div class="card"><h3>비공개 글</h3><div id="private-list"></div></div>
+<button class="act" onclick="logout()">로그아웃</button>
+</div>
+</section>
+</main>
+<script>
+// 아래 두 값을 Supabase 프로젝트 값으로 바꾸세요
+const SUPABASE_URL = "https://ajcgprxycmgrwypknsoh.supabase.co";
+const SUPABASE_KEY = "sb_publishable_A2I-IxIQss2ZXngz1ib3Ag_mDiafO6D";
+let token = localStorage.getItem("sb_token") || "";
+const H = () => ({"apikey":SUPABASE_KEY,"Authorization":"Bearer "+(token||SUPABASE_KEY),"Content-Type":"application/json"});
+const esc = s => (s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = t => new Date(t).toLocaleString("ko-KR",{dateStyle:"medium",timeStyle:"short"});
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("nav button").forEach(x=>x.classList.remove("on")); b.classList.add("on");
+  ["notice","faq","board","admin"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==b.dataset.tab));
+});
+async function loadNotices(){
+  const r = await fetch(SUPABASE_URL+"/rest/v1/notices?select=*&order=created_at.desc",{headers:H()});
+  const d = await r.json();
+  document.getElementById("notices").innerHTML = d.length ? d.map(n=>`<div class="card"><h3>${esc(n.title)}</h3><p class="meta">${fmt(n.created_at)}</p><p>${esc(n.body).replace(/\n/g,"<br>")}</p></div>`).join("") : '<div class="card">아직 공지가 없습니다.</div>';
+}
+async function loadComplaints(){
+  const r = await fetch(SUPABASE_URL+"/rest/v1/complaints?select=*&visibility=eq.public&order=created_at.desc",{headers:H()});
+  const d = await r.json();
+  document.getElementById("complaints").innerHTML = d.length ? d.map(c=>`<div class="card"><h3>${esc(c.title)}</h3><p class="meta">익명 · ${fmt(c.created_at)}</p><p>${esc(c.body).replace(/\n/g,"<br>")}</p></div>`).join("") : '<div class="card">아직 공개 글이 없습니다.</div>';
+}
+async function postComplaint(){
+  const title=document.getElementById("c-title").value.trim(), body=document.getElementById("c-body").value.trim(), visibility=document.getElementById("c-vis").value;
+  if(!title||!body) return alert("제목과 내용을 적어주세요.");
+  const r=await fetch(SUPABASE_URL+"/rest/v1/complaints",{method:"POST",headers:H(),body:JSON.stringify({title,body,visibility})});
+  if(!r.ok) return alert("올리지 못했습니다. 잠시 후 다시 해주세요.");
+  alert("올렸습니다."); document.getElementById("c-title").value=""; document.getElementById("c-body").value=""; loadComplaints();
+}
+async function login(){
+  const email=document.getElementById("a-email").value, password=document.getElementById("a-pass").value;
+  const r=await fetch(SUPABASE_URL+"/auth/v1/token?grant_type=password",{method:"POST",headers:H(),body:JSON.stringify({email,password})});
+  const d=await r.json(); if(!r.ok) return alert("로그인 실패");
+  token=d.access_token; localStorage.setItem("sb_token",token); showAdmin();
+}
+function logout(){ token=""; localStorage.removeItem("sb_token"); location.reload(); }
+async function showAdmin(){
+  if(!token) return;
+  document.getElementById("login-box").classList.add("hidden");
+  document.getElementById("admin-box").classList.remove("hidden");
+  const r=await fetch(SUPABASE_URL+"/rest/v1/complaints?select=*&visibility=eq.private&order=created_at.desc",{headers:H()});
+  const d=await r.json();
+  document.getElementById("private-list").innerHTML = d.length ? d.map(c=>`<p><b>${esc(c.title)}</b> <span class="meta">${fmt(c.created_at)}</span><br>${esc(c.body).replace(/\n/g,"<br>")}</p><hr>`).join("") : "비공개 글이 없습니다.";
+}
+async function postNotice(){
+  const title=document.getElementById("n-title").value.trim(), body=document.getElementById("n-body").value.trim();
+  if(!title||!body) return alert("제목과 내용을 적어주세요.");
+  const r=await fetch(SUPABASE_URL+"/rest/v1/notices",{method:"POST",headers:H(),body:JSON.stringify({title,body})});
+  if(!r.ok) return alert("공지 올리기 실패");
+  alert("공지를 올렸습니다."); loadNotices();
+}
+loadNotices(); loadComplaints(); showAdmin();
+</script>
+</body>
+</html>
