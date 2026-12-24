@@ -76,6 +76,7 @@ button.act{background:#1f4e79;color:#fff;border:0;padding:12px 20px;border-radiu
 <input id="n-link" placeholder="구글 시트 주소 (선택, 표가 펼쳐져 보입니다)">
 <label class="meta"><input type="checkbox" id="n-clear" style="width:auto"> 기존 첨부 제거</label>
 <button class="act" id="n-submit" onclick="postNotice()">공지 올리기</button> <button class="act hidden" id="n-cancel" style="background:#888" onclick="cancelEdit()">수정 취소</button></div>
+<div class="card"><h3>권한 위임·인수인계</h3><p>후임자가 회원가입하면 위 회원 목록에서 "관리자 임명"을 누르세요. 임명된 관리자는 공지 작성·수정·삭제, 회원 승인, 다른 관리자 임명·해제를 모두 할 수 있습니다.</p><p>완전히 넘길 때는 게시판 계정도 함께 넘기세요. 전용 Gmail(hwail.board@gmail.com), GitHub(hwailboard), Supabase 계정의 비밀번호를 후임자가 바꾸면 인수인계가 끝납니다. 넘긴 뒤에는 본인 관리자 권한을 해제하세요.</p></div>
 <div class="card"><h3>회원가입 승인</h3><div id="member-list"></div></div>
 <div class="card"><h3>건의·불만 관리 (답변·삭제)</h3><div id="private-list"></div></div>
 <button class="act" onclick="logout()">로그아웃</button>
