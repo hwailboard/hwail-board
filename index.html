@@ -29,6 +29,7 @@ button.act{background:#1f4e79;color:#fff;border:0;padding:12px 20px;border-radiu
 <button data-tab="free">자유게시판</button>
 <button data-tab="daegu">대구/광주 대기등록</button>
 <button data-tab="date" style="font-size:13px">울산/성남/대구 생산일자전송</button>
+<button data-tab="traffic">교통정보</button>
 <button data-tab="admin">관리자 <span id="admin-badge"></span></button>
 </nav>
 
@@ -114,6 +115,11 @@ button.act{background:#1f4e79;color:#fff;border:0;padding:12px 20px;border-radiu
 <p><a href="sms:01067355375"><button class="act">성남</button></a></p>
 <p><a href="https://open.kakao.com/o/gghQOU7h" target="_blank"><button class="act" style="background:#fee500;color:#191919">대구날짜전송</button></a></p>
 </div></section>
+<section id="tab-traffic" class="hidden">
+<div class="card"><h3>고속도로 교통정보</h3>
+<p><a href="https://www.roadplus.co.kr" target="_blank"><button class="act">한국도로공사 교통정보 열기</button></a></p>
+<p><a href="https://www.its.go.kr" target="_blank"><button class="act">국가교통정보센터 열기</button></a></p>
+</div></section>
 <section id="tab-admin" class="hidden">
 <div class="card" id="login-box">
 <h3>관리자 로그인</h3>
@@ -152,7 +158,7 @@ async function uploadFile(input){ const f=input.files[0]; if(!f) return null; co
 const fmt = t => new Date(t).toLocaleString("ko-KR",{dateStyle:"medium",timeStyle:"short"});
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll("nav button").forEach(x=>x.classList.remove("on")); b.classList.add("on");
-  ["home","notice","faq","board","free","daegu","date","admin"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==b.dataset.tab));
+  ["home","notice","faq","board","free","daegu","date","traffic","admin"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==b.dataset.tab));
 });
 let noticesCache=[], editingId=null;
 
