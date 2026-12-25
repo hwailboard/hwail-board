@@ -182,13 +182,25 @@ async function copyAcct(a){
   catch(e){ prompt("복사하세요",num); }
 }
 async function loadNotices(){
-  let d; try{ const r = await fetchT(SUPABASE_URL+"/rest/v1/notices?select=*&order=created_at.desc",{headers:HPUB()}); d = await r.json(); if(!Array.isArray(d)) throw 0; }catch(e){ document.getElementById("notices").innerHTML='<div class="card">공지를 불러오지 못했습니다. 새로고침해 주세요.</div>'; return; }
+  let d=[],home=[];
+  try{ const r=await fetchT(SUPABASE_URL+"/rest/v1/notices?select=*&category=neq.home&order=created_at.desc",{headers:token?H():HPUB()}); d=await r.json(); if(!Array.isArray(d))d=[]; }catch(e){}
+  try{ const r=await fetchT(SUPABASE_URL+"/rest/v1/rpc/home_notice_titles",{method:"POST",headers:HPUB(),body:"{}"}); home=await r.json(); if(!Array.isArray(home))home=[]; }catch(e){}
   noticesCache=d;
-  const home=d.filter(n=>n.category==="home"), fee=d.filter(n=>n.category!=="home");
-  document.getElementById("home-notices").innerHTML=home.length?'<div class="card"><h3>공지</h3>'+home.map(n=>`<p style="cursor:pointer" onclick="toggleHomeNotice(${n.id})"><b>${esc(n.title)}</b> <span class="meta">${fmt(n.created_at)}</span></p><div id="hn-${n.id}" class="hidden"><p>${esc(n.body).split("\n").join("<br>")}</p>${acctBtn(n.body)}${media(n.attachment_url)}${(myEmail===ADMIN_EMAIL||myIsAdmin)?`<button class="act" onclick="editNotice(${n.id})">수정</button> <button class="act" style="background:#a33" onclick="delNotice(${n.id})">삭제</button>`:""}</div>`).join("")+'</div>':"";
-  document.getElementById("notices").innerHTML=fee.length?fee.map(n=>`<div class="card"><h3>${esc(n.title)}</h3><p class="meta">${fmt(n.created_at)}</p><p>${esc(n.body).split("\n").join("<br>")}</p>${acctBtn(n.body)}${media(n.attachment_url)}${(myEmail===ADMIN_EMAIL||myIsAdmin)?`<button class="act" onclick="editNotice(${n.id})">수정</button> <button class="act" style="background:#a33" onclick="delNotice(${n.id})">삭제</button>`:""}</div>`).join(""):'<div class="card">아직 글이 없습니다.</div>';
+  document.getElementById("home-notices").innerHTML=home.length?'<div class="card"><h3>공지</h3>'+home.map(n=>`<p style="cursor:pointer" onclick="toggleHomeNotice(${n.id})"><b>${esc(n.title)}</b> <span class="meta">${fmt(n.created_at)}</span></p><div id="hn-${n.id}" class="hidden"></div>`).join("")+'</div>':"";
+  document.getElementById("notices").innerHTML=d.length?d.map(n=>`<div class="card"><h3>${esc(n.title)}</h3><p class="meta">${fmt(n.created_at)}</p><p>${esc(n.body).split("\n").join("<br>")}</p>${acctBtn(n.body)}${media(n.attachment_url)}${(myEmail===ADMIN_EMAIL||myIsAdmin)?`<button class="act" onclick="editNotice(${n.id})">수정</button> <button class="act" style="background:#a33" onclick="delNotice(${n.id})">삭제</button>`:""}</div>`).join(""):'<div class="card">아직 글이 없습니다.</div>';
 }
-function toggleHomeNotice(id){ if(!token){alert("로그인한 회원만 내용을 볼 수 있습니다.");return;} document.getElementById("hn-"+id).classList.toggle("hidden"); }
+async function toggleHomeNotice(id){
+  const el=document.getElementById("hn-"+id);
+  if(!el.classList.contains("hidden")){el.classList.add("hidden");return;}
+  if(!token){alert("로그인한 회원만 내용을 볼 수 있습니다.");return;}
+  if(!el.innerHTML){
+    const r=await fetch(SUPABASE_URL+"/rest/v1/notices?select=*&id=eq."+id,{headers:H()}); const d=await r.json();
+    if(!Array.isArray(d)||!d.length){alert("승인된 회원만 내용을 볼 수 있습니다.");return;}
+    const n=d[0]; noticesCache.push(n);
+    el.innerHTML=`<p>${esc(n.body).split("\n").join("<br>")}</p>${acctBtn(n.body)}${media(n.attachment_url)}${(myEmail===ADMIN_EMAIL||myIsAdmin)?`<button class="act" onclick="editNotice(${n.id})">수정</button> <button class="act" style="background:#a33" onclick="delNotice(${n.id})">삭제</button>`:""}`;
+  }
+  el.classList.remove("hidden");
+}
 async function loadComplaints(){
   let d; try{ const r = await fetchT(SUPABASE_URL+"/rest/v1/complaints?select=*&visibility=eq.public&order=created_at.desc",{headers:HPUB()}); d = await r.json(); if(!Array.isArray(d)) throw 0; }catch(e){ document.getElementById("complaints").innerHTML='<div class="card">글을 불러오지 못했습니다. 새로고침해 주세요.</div>'; return; }
   document.getElementById("complaints").innerHTML = d.length ? d.map(c=>`<div class="card"><h3>${esc(c.title)}</h3><p class="meta">${c.vehicle?esc(c.vehicle)+"호 · ":"익명 · "}${fmt(c.created_at)}</p><p>${esc(c.body).replace(/\n/g,"<br>")}</p>${media(c.attachment_url)}${c.reply?`<div style="background:#eef4fa;border-radius:8px;padding:12px"><b>임원 답변</b> <span class="meta">${c.replied_at?fmt(c.replied_at):""}</span><p>${esc(c.reply).replace(/\n/g,"<br>")}</p></div>`:""}</div>`).join("") : '<div class="card">아직 공개 글이 없습니다.</div>';
