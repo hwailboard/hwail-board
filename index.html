@@ -195,6 +195,19 @@ async function copyAcct(a){
 let smartTimer=null;
 let smartWin=null;
 function smartRefresh(sec){ clearInterval(smartTimer); if(sec===0){document.getElementById("smart-state").textContent="";return;} smartWin=window.open("https://sis.hitejinro.com/view/truckEntrySts/main/7","smartwin"); document.getElementById("smart-state").textContent=sec+"초마다 새로고침 중"; smartTimer=setInterval(()=>{ if(smartWin&&!smartWin.closed) smartWin.location.href="https://sis.hitejinro.com/view/truckEntrySts/main/7?t="+Date.now(); },sec*1000); }
+async function loadNotices(){
+  try{
+    const r=await fetchT(SUPABASE_URL+"/rest/v1/notices?select=*&category=neq.home&order=created_at.desc",{headers:token?H():HPUB()});
+    const d=await r.json(); if(!Array.isArray(d)) throw 0;
+    noticesCache=d;
+    document.getElementById("notices").innerHTML=d.length?d.map(n=>`<div class="card"><h3>${esc(n.title)}</h3><p class="meta">${fmt(n.created_at)}</p><p>${esc(n.body).split("\n").join("<br>")}</p>${acctBtn(n.body)}${media(n.attachment_url)}${(myEmail===ADMIN_EMAIL||myIsAdmin)?`<button class="act" onclick="editNotice(${n.id})">수정</button> <button class="act" style="background:#a33" onclick="delNotice(${n.id})">삭제</button>`:""}</div>`).join(""):'<div class="card">공지가 없습니다.</div>';
+  }catch(e){ document.getElementById("notices").innerHTML='<div class="card">불러오지 못했습니다. 새로고침해 주세요.</div>'; }
+  try{
+    const r=await fetchT(SUPABASE_URL+"/rest/v1/rpc/home_notice_titles",{method:"POST",headers:HPUB(),body:"{}"});
+    const d=await r.json();
+    document.getElementById("home-notices").innerHTML=(Array.isArray(d)&&d.length)?'<div class="card"><h3>공지</h3>'+d.map(n=>`<p><a href="#" onclick="toggleHomeNotice(${n.id});return false"><b>${esc(n.title)}</b></a> <span class="meta">${fmt(n.created_at)}</span></p><div id="hn-${n.id}" class="hidden"></div>`).join("")+'</div>':"";
+  }catch(e){}
+}
 async function toggleHomeNotice(id){
   const el=document.getElementById("hn-"+id);
   if(!el.classList.contains("hidden")){el.classList.add("hidden");return;}
