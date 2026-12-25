@@ -167,6 +167,7 @@ const SUPABASE_URL = "https://ajcgprxycmgrwypknsoh.supabase.co";
 const SUPABASE_KEY = "sb_publishable_A2I-IxIQss2ZXngz1ib3Ag_mDiafO6D";
 const ADMIN_EMAIL="hwail.board@gmail.com";
 let token = localStorage.getItem("sb_token") || "";
+try{ const exp=JSON.parse(atob(token.split(".")[1])).exp; if(exp*1000<Date.now()){token="";["sb_token","sb_email","sb_uid","sb_vehicle"].forEach(k=>localStorage.removeItem(k));} }catch(e){ if(token){token="";localStorage.removeItem("sb_token");} }
 async function fetchT(url,opt){ const c=new AbortController(); const t=setTimeout(()=>c.abort(),8000); try{ return await fetch(url,{...opt,signal:c.signal}); } finally{ clearTimeout(t); } }
 const HPUB = () => ({"apikey":SUPABASE_KEY,"Authorization":"Bearer "+SUPABASE_KEY,"Content-Type":"application/json"});
 const H = () => ({"apikey":SUPABASE_KEY,"Authorization":"Bearer "+(token||SUPABASE_KEY),"Content-Type":"application/json"});
