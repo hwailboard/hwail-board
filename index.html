@@ -306,7 +306,7 @@ async function showAdmin(){ adminBadge();
   loadNotices();
   const mr=await fetch(SUPABASE_URL+"/rest/v1/profiles?select=*&order=created_at.desc",{headers:H()});
   const md=await mr.json();
-  const row=m=>`<p><b>${esc(m.vehicle)}호</b>${m.is_admin?' <span class="meta">관리자</span>':""} <button class="act" onclick="toggleAdmin('${m.id}',${m.is_admin?'false':'true'})">${m.is_admin?"관리자 해제":"관리자 임명"}</button> <button class="act" style="background:#a33" onclick="removeMember('${m.id}','${esc(m.vehicle)}')">추방</button>${m.approved?"":` <button class="act" onclick="approveMember('${m.id}',true)">승인</button> <button class="act" style="background:#a33" onclick="approveMember('${m.id}',false)">거절</button>`}</p>`;
+  const row=m=>`<p style="display:flex;align-items:center;gap:4px"><b>${esc(m.vehicle)}호</b>${m.is_admin?' <span class="meta">관리자</span>':""} <span style="margin-left:auto"></span><button class="act" onclick="toggleAdmin('${m.id}',${m.is_admin?'false':'true'})">${m.is_admin?"관리자 해제":"관리자 임명"}</button> <button class="act" style="background:#a33" onclick="removeMember('${m.id}','${esc(m.vehicle)}')">추방</button>${m.approved?"":` <button class="act" onclick="approveMember('${m.id}',true)">승인</button> <button class="act" style="background:#a33" onclick="approveMember('${m.id}',false)">거절</button>`}</p>`;
   const all=Array.isArray(md)?md:[];
   document.getElementById("member-list").innerHTML=all.filter(m=>m.approved).sort((a,b)=>a.vehicle.localeCompare(b.vehicle,undefined,{numeric:true})).map(row).join("")||"회원이 없습니다.";
   document.getElementById("pending-list").innerHTML=all.filter(m=>!m.approved).sort((a,b)=>a.vehicle.localeCompare(b.vehicle,undefined,{numeric:true})).map(row).join("")||"가입 대기 중인 신청이 없습니다.";
