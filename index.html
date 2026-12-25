@@ -262,7 +262,7 @@ async function removeMember(id,v){ if(!confirm(v+"호 회원을 탈퇴 처리할
 async function toggleAdmin(id,on){ const r=await fetch(SUPABASE_URL+"/rest/v1/profiles?id=eq."+id,{method:"PATCH",headers:H(),body:JSON.stringify({is_admin:on,approved:true})}); if(!r.ok)return alert("처리 실패"); showAdmin(); }
 async function adminBadge(){ if(!token||!(myEmail===ADMIN_EMAIL||myIsAdmin))return; const [a,b]=await Promise.all([fetch(SUPABASE_URL+"/rest/v1/profiles?select=id&approved=eq.false",{headers:H()}).then(r=>r.json()).catch(()=>[]),fetch(SUPABASE_URL+"/rest/v1/complaints?select=id&reply=is.null",{headers:H()}).then(r=>r.json()).catch(()=>[])]); const n=(Array.isArray(a)?a.length:0)+(Array.isArray(b)?b.length:0); const el=document.getElementById("admin-badge"); if(el)el.textContent=n?("("+n+")"):""; }
 async function showAdmin(){ adminBadge();
-  if(!token||myEmail!==ADMIN_EMAIL) return;
+  if(!token||!(myEmail===ADMIN_EMAIL||myIsAdmin)) return;
   document.getElementById("login-box").classList.add("hidden");
   document.getElementById("admin-box").classList.remove("hidden");
   loadNotices();
