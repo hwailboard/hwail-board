@@ -176,7 +176,7 @@ const fmt = t => new Date(t).toLocaleString("ko-KR",{dateStyle:"medium",timeStyl
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   if((b.dataset.tab==="board"||b.dataset.tab==="free")&&!localStorage.getItem("sb_token")){ alert("로그인 후 이용할 수 있습니다."); return; }
   document.querySelectorAll("nav button").forEach(x=>x.classList.remove("on")); b.classList.add("on");
-  ["home","notice","faq","board","free","daegu","date","traffic","admin"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==b.dataset.tab));
+  ["home","notice","faq","board","free","daegu","date","smart","traffic","admin"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==b.dataset.tab));
 });
 let noticesCache=[], editingId=null;
 
