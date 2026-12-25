@@ -23,6 +23,7 @@ button.act{background:#1f4e79;color:#fff;border:0;padding:12px 20px;border-radiu
 <main>
 <nav>
 <button data-tab="home" class="on">홈</button>
+<button data-tab="notice">회비/공병상차</button>
 <button data-tab="faq">회칙·질문</button>
 <button data-tab="board">건의·불만</button>
 <button data-tab="free">자유게시판</button>
@@ -183,7 +184,9 @@ async function copyAcct(a){
 async function loadNotices(){
   let d; try{ const r = await fetchT(SUPABASE_URL+"/rest/v1/notices?select=*&order=created_at.desc",{headers:HPUB()}); d = await r.json(); if(!Array.isArray(d)) throw 0; }catch(e){ document.getElementById("notices").innerHTML='<div class="card">공지를 불러오지 못했습니다. 새로고침해 주세요.</div>'; return; }
   noticesCache=d;
-  document.getElementById("home-notices").innerHTML=d.length?'<div class="card"><h3>공지</h3>'+d.map(n=>`<p style="cursor:pointer" onclick="toggleHomeNotice(${n.id})"><b>${esc(n.title)}</b> <span class="meta">${fmt(n.created_at)}</span></p><div id="hn-${n.id}" class="hidden"><p>${esc(n.body).split("\n").join("<br>")}</p>${acctBtn(n.body)}${media(n.attachment_url)}${(myEmail===ADMIN_EMAIL||myIsAdmin)?`<button class="act" onclick="editNotice(${n.id})">수정</button> <button class="act" style="background:#a33" onclick="delNotice(${n.id})">삭제</button>`:""}</div>`).join("")+'</div>':"";
+  const home=d.filter(n=>n.category==="home"), fee=d.filter(n=>n.category!=="home");
+  document.getElementById("home-notices").innerHTML=home.length?'<div class="card"><h3>공지</h3>'+home.map(n=>`<p style="cursor:pointer" onclick="toggleHomeNotice(${n.id})"><b>${esc(n.title)}</b> <span class="meta">${fmt(n.created_at)}</span></p><div id="hn-${n.id}" class="hidden"><p>${esc(n.body).split("\n").join("<br>")}</p>${acctBtn(n.body)}${media(n.attachment_url)}${(myEmail===ADMIN_EMAIL||myIsAdmin)?`<button class="act" onclick="editNotice(${n.id})">수정</button> <button class="act" style="background:#a33" onclick="delNotice(${n.id})">삭제</button>`:""}</div>`).join("")+'</div>':"";
+  document.getElementById("notices").innerHTML=fee.length?fee.map(n=>`<div class="card"><h3>${esc(n.title)}</h3><p class="meta">${fmt(n.created_at)}</p><p>${esc(n.body).split("\n").join("<br>")}</p>${acctBtn(n.body)}${media(n.attachment_url)}${(myEmail===ADMIN_EMAIL||myIsAdmin)?`<button class="act" onclick="editNotice(${n.id})">수정</button> <button class="act" style="background:#a33" onclick="delNotice(${n.id})">삭제</button>`:""}</div>`).join(""):'<div class="card">아직 글이 없습니다.</div>';
 }
 function toggleHomeNotice(id){ if(!token){alert("로그인한 회원만 내용을 볼 수 있습니다.");return;} document.getElementById("hn-"+id).classList.toggle("hidden"); }
 async function loadComplaints(){
@@ -262,7 +265,7 @@ async function postNotice(){
   if(!title||!body) return alert("제목과 내용을 적어주세요.");
   let attachment_url=document.getElementById("n-link").value.trim()||null; try{ const up=await uploadFile(document.getElementById("n-file")); if(up)attachment_url=up; }catch(e){ return alert("파일 올리기 실패"); }
   if(editingId){ const data={title,body}; if(document.getElementById("n-clear").checked)data.attachment_url=null; if(attachment_url)data.attachment_url=attachment_url; const r=await fetch(SUPABASE_URL+"/rest/v1/notices?id=eq."+editingId,{method:"PATCH",headers:H(),body:JSON.stringify(data)}); if(!r.ok) return alert("수정 실패"); alert("공지를 수정했습니다."); cancelEdit(); loadNotices(); return; }
-  const r=await fetch(SUPABASE_URL+"/rest/v1/notices",{method:"POST",headers:H(),body:JSON.stringify({title,body,attachment_url})});
+  const r=await fetch(SUPABASE_URL+"/rest/v1/notices",{method:"POST",headers:H(),body:JSON.stringify({title,body,attachment_url,category:"home"})});
   if(!r.ok) return alert("공지 올리기 실패");
   alert("공지를 올렸습니다."); document.getElementById("n-file").value=""; document.getElementById("n-link").value=""; document.getElementById("n-title").value=""; document.getElementById("n-body").value=""; loadNotices();
 }
