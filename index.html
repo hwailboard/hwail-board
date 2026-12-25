@@ -31,7 +31,7 @@ button.act{background:#1f4e79;color:#fff;border:0;padding:12px 20px;border-radiu
 <button data-tab="date" style="font-size:13px">울산/성남/대구 생산일자전송</button>
 <button data-tab="smart">스마트상차</button>
 <button data-tab="traffic">교통정보</button>
-<button data-tab="fuel">주유 정보</button>
+<button data-tab="fuel">최저가주유소</button>
 <button data-tab="admin">관리자 <span id="admin-badge"></span></button>
 </nav>
 
@@ -133,7 +133,7 @@ button.act{background:#1f4e79;color:#fff;border:0;padding:12px 20px;border-radiu
 <p><a href="https://www.roadplus.co.kr" target="_blank"><button class="act">한국도로공사 교통정보 열기</button></a></p>
 <p><a href="https://www.weather.go.kr/w/index.do" target="_blank"><button class="act">지역별 날씨 (기상청)</button></a></p>
 </div></section>
-<section id="tab-fuel" class="hidden"><div class="card"><h3>주유 정보</h3>
+<section id="tab-fuel" class="hidden"><div class="card"><h3>최저가주유소</h3>
 <p class="meta">현재 위치에서 선택한 지점까지 경로상 휴게소 주유소 중 경유 최저가를 보여줍니다.</p>
 <select id="fuel-dest" style="width:100%;padding:10px;font-size:16px"></select>
 <p><button class="act" onclick="loadFuel()">경유 최저가 찾기</button></p>
@@ -206,12 +206,12 @@ let smartTimer=null;
 let smartWin=null;
 function smartRefresh(sec){ clearInterval(smartTimer); if(sec===0){document.getElementById("smart-state").textContent="";return;} smartWin=window.open("https://sis.hitejinro.com/view/truckEntrySts/main/7","smartwin"); document.getElementById("smart-state").textContent=sec+"초마다 새로고침 중"; smartTimer=setInterval(()=>{ if(smartWin&&!smartWin.closed) smartWin.location.href="https://sis.hitejinro.com/view/truckEntrySts/main/7?t="+Date.now(); },sec*1000); }
 
-const OPINET_KEY="mBVGiy7RCxybrNHbiEVNN5PMr07VnpEngrie17K82bg";
-const FUEL_DESTS=[["하남",37.55,127.20],["부천",37.52,126.78],["안양",37.39,126.91],["용인",37.32,127.10],["남양주",37.65,127.31],["성남",37.43,127.25],["북의정부",37.78,127.02],["인천",37.48,126.63],["화성",37.08,126.92],["춘천",37.88,127.73],["천안",36.92,127.10],["원주",37.34,127.95],["청주",36.70,127.55],["대전",36.36,127.42],["남대전",36.28,127.24],["강릉",37.73,128.88],["안동",36.57,128.73],["대구",35.87,128.55],["동창원",35.20,128.66],["울산",35.59,129.36],["제주",34.80,126.42],["광주",35.19,126.79],["진주",35.18,128.11]];
+const OPINET_KEY="__OPINET_KEY__";
+const FUEL_DESTS=[["하남",37.55,127.20],["부천",37.52,126.78],["안양",37.39,126.91],["용인",37.32,127.10],["남양주",37.65,127.31],["성남",37.43,127.25],["북의정부",37.78,127.02],["인천",37.48,126.63],["춘천",37.88,127.73],["천안",36.92,127.10],["원주",37.34,127.95],["청주",36.70,127.55],["대전",36.36,127.42],["남대전",36.28,127.24],["강릉",37.73,128.88],["안동",36.57,128.73],["대구",35.87,128.55],["동창원",35.20,128.66],["울산",35.59,129.36],["제주",34.80,126.42],["광주",35.19,126.79],["진주",35.18,128.11]];
 function katec(lat,lon){const a=6378137,f=1/298.257223563,lat0=38*Math.PI/180,lon0=128*Math.PI/180,k0=0.9999,x0=400000,y0=600000,e2=f*(2-f),ep2=e2/(1-e2),phi=lat*Math.PI/180,lam=lon*Math.PI/180;const N=a/Math.sqrt(1-e2*Math.sin(phi)**2),T=Math.tan(phi)**2,C=ep2*Math.cos(phi)**2,A=(lam-lon0)*Math.cos(phi);const M=a*((1-e2/4-3*e2*e2/64-5*e2**3/256)*phi-(3*e2/8+3*e2*e2/32+45*e2**3/1024)*Math.sin(2*phi)+(15*e2*e2/256+45*e2**3/1024)*Math.sin(4*phi)-(35*e2**3/3072)*Math.sin(6*phi));const M0=a*((1-e2/4-3*e2*e2/64-5*e2**3/256)*lat0-(3*e2/8+3*e2*e2/32+45*e2**3/1024)*Math.sin(2*lat0)+(15*e2*e2/256+45*e2**3/1024)*Math.sin(4*lat0)-(35*e2**3/3072)*Math.sin(6*lat0));const x=x0+k0*N*(A+(1-T+C)*A**3/6+(5-18*T+T*T+72*C-58*ep2)*A**5/120);const y=y0+k0*(M-M0+N*Math.tan(phi)*(A*A/2+(5-T+9*C+4*C*C)*A**4/24+(61-58*T+T*T+600*C-330*ep2)*A**6/720));return[x,y];}
-async function opinetAround(lat,lon){const[x,y]=katec(lat,lon);const u="https://www.opinet.co.kr/api/aroundAll.do?certkey="+OPINET_KEY+"&out=json&x="+x+"&y="+y+"&radius=5000&sort=1&prodcd=D047";const r=await fetchT(u,{});const d=await r.json();return(d.RESULT&&d.RESULT.OIL)||[];}
+async function opinetAround(lat,lon){const[x,y]=katec(lat,lon);const u=SUPABASE_URL+"/functions/v1/opinet-proxy?certkey="+OPINET_KEY+"&out=json&x="+x+"&y="+y+"&radius=5000&sort=1&prodcd=D047";const r=await fetchT(u,{});const d=await r.json();return(d.RESULT&&d.RESULT.OIL)||[];}
 async function loadFactoryFuel(){try{const list=await opinetAround(37.68,127.89);const names=["하이트","무궁화","중앙"];document.getElementById("fuel-factory").innerHTML=names.map(n=>{const f=list.find(o=>(o.OS_NM||"").includes(n));return "<p>"+(n==="중앙"?"중앙SK주유소":n+" 주유소")+" — "+(f?Number(f.PRICE).toLocaleString()+"원":"가격 없음")+"</p>";}).join("");}catch(e){document.getElementById("fuel-factory").textContent="가격을 불러오지 못했습니다.";}}
-function loadFuel(){const el=document.getElementById("fuel-result");el.textContent="현재 위치 확인 중...";navigator.geolocation.getCurrentPosition(async pos=>{try{const d=FUEL_DESTS[document.getElementById("fuel-dest").selectedIndex];const lat0=pos.coords.latitude,lon0=pos.coords.longitude;let best=null;const seen=new Set();for(let i=0;i<=8;i++){const t=i/8;const list=await opinetAround(lat0+(d[1]-lat0)*t,lon0+(d[2]-lon0)*t);for(const o of list){if(!(o.OS_NM||"").includes("휴게소")||seen.has(o.UNI_ID))continue;seen.add(o.UNI_ID);if(!best||Number(o.PRICE)<Number(best.PRICE))best=o;}}el.innerHTML=best?"<p>현재 위치에서 "+d[0]+"까지 경로상 휴게소 주유소 중 경유 최저가</p><p><b>"+esc(best.OS_NM)+" — "+Number(best.PRICE).toLocaleString()+"원</b></p>":"<p>경로상 휴게소 주유소를 찾지 못했습니다.</p>";}catch(e){el.textContent="가격을 불러오지 못했습니다.";}},()=>{el.textContent="위치 권한을 허용해야 찾을 수 있습니다.";});}
+function loadFuel(){const el=document.getElementById("fuel-result");el.textContent="현재 위치 확인 중...";navigator.geolocation.getCurrentPosition(async pos=>{try{const d=FUEL_DESTS[document.getElementById("fuel-dest").selectedIndex];const lat0=pos.coords.latitude,lon0=pos.coords.longitude;let best=null;const seen=new Set();for(let i=0;i<=8;i++){const t=i/8;const list=await opinetAround(lat0+(d[1]-lat0)*t,lon0+(d[2]-lon0)*t);for(const o of list){if(!(o.OS_NM||"").includes("휴게소")||seen.has(o.UNI_ID))continue;seen.add(o.UNI_ID);if(!best||Number(o.PRICE)<Number(best.PRICE))best=o;}}const[ kx,ky]=katec(lat0,lon0);const distKm=Math.round(Math.hypot(Number(best.GIS_X_COOR)-kx,Number(best.GIS_Y_COOR)-ky)/100)/10;el.innerHTML=best?"<p>현재 위치에서 "+d[0]+"까지 경로상 휴게소 주유소 중 경유 최저가</p><p><b>"+esc(best.OS_NM)+" — "+Number(best.PRICE).toLocaleString()+"원 (현재 위치에서 약 "+distKm+"km)</b></p>":"<p>경로상 휴게소 주유소를 찾지 못했습니다.</p>";}catch(e){el.textContent="가격을 불러오지 못했습니다.";}},()=>{el.textContent="위치 권한을 허용해야 찾을 수 있습니다.";});}
 document.getElementById("fuel-dest").innerHTML=FUEL_DESTS.map(d=>"<option>"+d[0]+"</option>").join("");
 loadFactoryFuel();
 async function loadNotices(){
