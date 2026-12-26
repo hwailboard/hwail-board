@@ -15,6 +15,8 @@ nav button.on{background:#1f4e79;color:#fff}
 .meta{color:#777;font-size:13px}
 input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border:1px solid #ccc;border-radius:8px;font-size:16px}
 button.act{background:#1f4e79;color:#fff;border:0;padding:8px 12px;border-radius:8px;font-size:14px;margin:2px}
+nav button,button.act{transition:transform .08s,opacity .08s;-webkit-tap-highlight-color:transparent}
+nav button:active,button.act:active{transform:scale(.96);opacity:.75}
 .hidden{display:none}
 #member-list,#pending-list{font-size:13px;line-height:1.5}
 #member-list button.act,#pending-list button.act{font-size:12px;padding:5px 8px}
@@ -221,6 +223,8 @@ function showTab(name){
   if(name==="personal")loadInvoices();
 }
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+function haptic(){try{if(navigator.vibrate)navigator.vibrate(12);}catch(e){}}
+document.addEventListener("click",e=>{if(e.target.closest("nav button,button.act"))haptic();});
 let noticesCache=[], editingId=null;
 
 function acctBtn(body){
