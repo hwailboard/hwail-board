@@ -122,7 +122,7 @@ button.act{background:#1f4e79;color:#fff;border:0;padding:8px 12px;border-radius
 <div class="card" id="inv-monthly-card"><h3>월별 운행 정리</h3>
 <input id="inv-month" type="month" onchange="loadInvoices()">
 <select id="inv-vehicle" class="hidden" onchange="loadInvoices()"><option value="">전체 차량</option></select>
-<div id="inv-export"><button class="act" onclick="printInvoices()">인쇄·PDF 저장</button> <button class="act" style="background:#2e7d32" onclick="downloadInvoiceCsv()">엑셀 파일 내려받기</button></div>
+<div id="inv-export"><button class="act" onclick="printInvoices()">인쇄·PDF 저장</button> <button class="act" style="background:#2e7d32" onclick="downloadInvoiceExcel()">엑셀 파일 내려받기</button></div>
 <div id="inv-summary" class="meta"></div>
 <div id="inv-lines">불러오는 중…</div></div>
 <div class="card"><h3>올린 송장</h3><div id="inv-uploads">불러오는 중…</div></div>
@@ -506,20 +506,31 @@ async function loadInvoices(){
 }
 
 
+function invoiceTableHtml(){
+  const lines=window.currentInvoiceLines||[];
+  const rows=lines.map(l=>"<tr><td>"+esc(l.ship_date||"")+"</td><td>"+esc(l.category||"")+"</td><td>"+esc(l.from_place||"")+"</td><td>"+esc(l.to_place||"")+"</td><td>"+esc(l.item_name||"")+"</td><td style='text-align:right'>"+(l.quantity==null?"":Number(l.quantity).toLocaleString())+"</td></tr>").join("");
+  return "<table><thead><tr><th>출하일자</th><th>구분</th><th>상차지</th><th>하차지</th><th>품목명</th><th>운송량</th></tr></thead><tbody>"+rows+"</tbody></table>";
+}
 function printInvoices(){
   if(!window.currentInvoiceLines||!window.currentInvoiceLines.length) return alert("인쇄할 정리 기록이 없습니다.");
-  window.print();
+  const title=(myVehicle?myVehicle+"호 ":"")+"송장정리 "+(window.currentInvoiceMonth||"");
+  const html="<!DOCTYPE html><html lang='ko'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>"+esc(title)+"</title><style>body{font-family:-apple-system,sans-serif;margin:20px;color:#111}h2{margin:0 0 6px}.meta{color:#666;margin-bottom:14px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px solid #ddd;padding:7px 5px;text-align:left;vertical-align:top}th{background:#eef4fa;white-space:nowrap}button{font-size:16px;padding:12px 18px;border:0;border-radius:8px;background:#1f4e79;color:#fff;margin-bottom:14px}@media print{button,.meta{display:none}body{margin:10px}}</style></head><body><h2>"+esc(title)+"</h2><p class='meta'>아래 버튼을 누르거나 공유 메뉴에서 인쇄·PDF 저장을 선택하세요.</p><button onclick='window.print()'>인쇄·PDF 저장</button>"+invoiceTableHtml()+"</body></html>";
+  const url=URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"}));
+  const w=window.open(url,"_blank");
+  if(!w) alert("새 창이 막혔습니다. 브라우저에서 팝업을 허용해 주세요.");
 }
-function downloadInvoiceCsv(){
+function downloadInvoiceExcel(){
   const lines=window.currentInvoiceLines||[];
   if(!lines.length) return alert("내려받을 정리 기록이 없습니다.");
-  const cell=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
-  const rows=[["출하일자","운행일","구분","상차지","하차지","품목명","운송량","단위","파레트","송장번호"].join(",")];
-  lines.forEach(l=>rows.push([l.ship_date,l.drive_date||l.ship_date,l.category,l.from_place,l.to_place,l.item_name,l.quantity,l.unit,l.pallet_count,l.invoice_no].map(cell).join(",")));
-  const blob=new Blob(["\ufeff"+rows.join("\r\n")],{type:"text/csv;charset=utf-8"});
+  const widths=[13,11,8,18,18,34,11,9,9,17];
+  const cols=widths.map(w=>"<col style='width:"+w*7+"px'>").join("");
+  const head=["출하일자","운행일","구분","상차지","하차지","품목명","운송량","단위","파레트","송장번호"].map(h=>"<th>"+h+"</th>").join("");
+  const rows=lines.map(l=>"<tr><td class='txt'>"+esc(l.ship_date||"")+"</td><td class='txt'>"+esc(l.drive_date||l.ship_date||"")+"</td><td>"+esc(l.category||"")+"</td><td>"+esc(l.from_place||"")+"</td><td>"+esc(l.to_place||"")+"</td><td>"+esc(l.item_name||"")+"</td><td class='num'>"+(l.quantity==null?"":Number(l.quantity))+"</td><td>"+esc(l.unit||"")+"</td><td class='num'>"+(l.pallet_count==null?"":Number(l.pallet_count))+"</td><td class='txt'>"+esc(l.invoice_no||"")+"</td></tr>").join("");
+  const html="<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:x='urn:schemas-microsoft-com:office:excel'><head><meta charset='utf-8'><style>table{border-collapse:collapse;font-family:sans-serif;font-size:12pt}th{background:#dbe7f3;border:1px solid #999;padding:6px;text-align:left}td{border:1px solid #bbb;padding:6px;white-space:nowrap}.txt{mso-number-format:'\\@'}.num{text-align:right}</style></head><body><table><colgroup>"+cols+"</colgroup><thead><tr>"+head+"</tr></thead><tbody>"+rows+"</tbody></table></body></html>";
+  const blob=new Blob(["\ufeff"+html],{type:"application/vnd.ms-excel;charset=utf-8"});
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob);
-  a.download="송장정리-"+(window.currentInvoiceMonth||"")+".csv";
+  a.download="송장정리-"+(window.currentInvoiceMonth||"")+".xls";
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
