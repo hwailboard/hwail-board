@@ -311,7 +311,7 @@ let locWatch=null,mapObj=null,mapMarkers=[];
 async function myLocationRow(){const r=await fetch(SUPABASE_URL+"/rest/v1/locations?select=*&user_id=eq."+myId,{headers:H()});const d=await r.json();return Array.isArray(d)&&d[0]?d[0]:null;}
 async function upsertLocation(patch){const row=Object.assign({user_id:myId,vehicle:myVehicle||null,updated_at:new Date().toISOString()},patch);const r=await fetch(SUPABASE_URL+"/rest/v1/locations?on_conflict=user_id",{method:"POST",headers:{...H(),"Prefer":"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(row)});if(!r.ok)throw new Error(await r.text());}
 function locOptions(){const mode=document.querySelector('input[name="loc-mode"]:checked')?.value||"all";const shared=[...document.querySelectorAll(".loc-member:checked")].map(x=>x.value);return{mode,shared_with:shared};}
-async function saveLocOptions(){try{await upsertLocation(locOptions());document.getElementById("loc-status").textContent="위치공유 범위를 저장했습니다.";}catch(e){alert("저장하지 못했습니다.");}}
+async function saveLocOptions(){const m=document.querySelector('input[name="loc-mode"]:checked')?.value;document.getElementById("loc-members").style.display=m==="selected"?"block":"none";try{await upsertLocation(locOptions());document.getElementById("loc-status").textContent="위치공유 범위를 저장했습니다.";}catch(e){alert("저장하지 못했습니다.");}}
 async function toggleLocation(el){
  const opt=document.getElementById("loc-options");
  if(el.checked){
@@ -333,7 +333,9 @@ async function loadLocMembers(){
  const box=document.getElementById("loc-members"); if(box.dataset.done)return;
  const row=await myLocationRow(); const shared=new Set(row?row.shared_with||[]:[]);
  const mode=row?row.mode:"all"; document.querySelectorAll('input[name="loc-mode"]').forEach(r=>r.checked=r.value===mode);
- box.innerHTML=Object.keys(NAMES).filter(v=>v!==myVehicle).sort().map(v=>`<label style="display:block;padding:4px 0"><input type="checkbox" class="loc-member" value="${v}" style="width:auto" ${shared.has(v)?"checked":""} onchange="saveLocOptions()"> ${v}호 ${NAMES[v]}</label>`).join("");
+ let vehicles=[];try{const r=await fetch(SUPABASE_URL+"/rest/v1/approved_members?select=vehicle",{headers:H()});const d=await r.json();if(Array.isArray(d))vehicles=d.map(x=>x.vehicle);}catch(e){}
+ box.innerHTML=vehicles.filter(v=>v&&v!==myVehicle&&NAMES[v]).sort().map(v=>`<label style="display:block;padding:4px 0"><input type="checkbox" class="loc-member" value="${v}" style="width:auto" ${shared.has(v)?"checked":""} onchange="saveLocOptions()"> ${v}호 ${NAMES[v]}</label>`).join("")||'<p class="meta">가입된 회원이 없습니다.</p>';
+ box.style.display=mode==="selected"?"block":"none";
  box.dataset.done="1";
 }
 async function initSettings(){applyTheme();initPushToggle();try{const row=await myLocationRow();const t=document.getElementById("loc-toggle");if(row&&row.sharing){t.checked=true;document.getElementById("loc-options").classList.remove("hidden");await loadLocMembers();if(locWatch===null)toggleLocation(t);}}catch(e){}}
