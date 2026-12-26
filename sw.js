@@ -1,3 +1,5 @@
+self.addEventListener("install",e=>{self.skipWaiting();});
+self.addEventListener("activate",e=>{e.waitUntil(self.clients.claim());});
 self.addEventListener('fetch',e=>{});
 self.addEventListener('push',e=>{
   let d={title:'화일 게시판',body:'새 글이 올라왔습니다.',silent:false,url:'./'};
