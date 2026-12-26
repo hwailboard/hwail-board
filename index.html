@@ -9,7 +9,7 @@ body.dark{background:#15181c;color:#e8e8e8}body.dark .card{background:#22262c;co
 body{font-family:-apple-system,'Malgun Gothic',sans-serif;margin:0;background:#f5f5f5;color:#222}
 header{background:#1f4e79;color:#fff;padding:16px}
 main{max-width:760px;margin:0 auto;padding:12px}
-nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}#menu-sheet{position:fixed;inset:0;background:#0008;z-index:9000;display:none}#menu-sheet.open{display:block}#menu-list{position:absolute;left:12px;right:12px;top:70px;bottom:24px;background:#fff;border-radius:16px;overflow-y:auto;scroll-snap-type:y mandatory;padding:10px}body.dark #menu-list{background:#22262c}#menu-list button{display:block;width:100%;padding:16px;margin:6px 0;font-size:17px;border:0;border-radius:12px;background:#eef2f6;scroll-snap-align:start}body.dark #menu-list button{background:#2c3138;color:#e8e8e8}body.mapfull header,body.mapfull main{visibility:hidden}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}#menu-sheet{position:fixed;inset:0;background:transparent;z-index:9000;display:none}#menu-sheet.open{display:block}#menu-list{position:absolute;left:18%;right:18%;top:180px;bottom:40px;background:rgba(40,44,52,.82);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:34px;overflow-y:auto;scroll-snap-type:y mandatory;padding:18px 10px;box-shadow:0 8px 40px #0008}#menu-list button{display:block;width:100%;padding:17px 18px 17px 64px;margin:0;font-size:19px;border:0;border-radius:0;background:transparent;color:#fff;text-align:left;scroll-snap-align:start}body.mapfull header,body.mapfull main{visibility:hidden}
 nav button{padding:8px 2px;border:0;border-radius:8px;background:#ddd;font-size:13px;white-space:nowrap;color:#222}
 nav button.on{background:#1f4e79;color:#fff}
 .card{background:#fff;border-radius:10px;padding:16px;margin:10px 0;box-shadow:0 1px 3px #0002}
@@ -212,7 +212,7 @@ nav button:active,button.act:active,nav button.pressed,button.act.pressed{transf
 <button class="act" onclick="logout()">로그아웃</button>
 </div>
 </section>
-<section id="tab-map" class="hidden"><div class="card"><h3>위치 지도</h3><p class="meta">위치공유를 켠 회원만 표시됩니다. 게시판을 열어 둔 동안 위치가 갱신됩니다.</p><div id="map" onclick="mapFull()"></div><button id="map-close" class="act" onclick="mapFullClose()">닫기</button><p id="map-list" class="meta"></p><button class="act" onclick="loadMap()">위치 새로고침</button></div></section>
+<section id="tab-map" class="hidden"><div class="card"><h3>위치 지도</h3><p class="meta">위치공유를 켠 회원만 표시됩니다. 게시판을 열어 둔 동안 위치가 갱신됩니다.</p><div id="map" onclick="mapFull()"></div><div id="map-screen" style="display:none;position:fixed;inset:0;z-index:9998;background:#fff"></div><button id="map-close" class="act" onclick="mapFullClose()">닫기</button><p id="map-list" class="meta"></p><button class="act" onclick="loadMap()">위치 새로고침</button></div></section>
 <section id="tab-settings" class="hidden">
 <div class="card"><h3>설정</h3>
 <p><label style="display:flex;align-items:center;justify-content:space-between">새 글 알림 <span class="switch"><input type="checkbox" id="push-toggle" onchange="togglePush(this)"><span class="slider"></span></span></label></p>
@@ -336,9 +336,9 @@ async function loadLocMembers(){
  box.dataset.done="1";
 }
 async function initSettings(){applyTheme();initPushToggle();try{const row=await myLocationRow();const t=document.getElementById("loc-toggle");if(row&&row.sharing){t.checked=true;document.getElementById("loc-options").classList.remove("hidden");await loadLocMembers();if(locWatch===null)toggleLocation(t);}}catch(e){}}
-let mapHome=null;
-function mapFull(){const m=document.getElementById("map");if(m.classList.contains("full"))return;mapHome=m.parentNode;document.body.appendChild(m);m.style.height=window.innerHeight+"px";m.style.width=window.innerWidth+"px";document.body.appendChild(document.getElementById("map-close"));m.classList.add("full");document.body.classList.add("mapfull");document.getElementById("map-close").style.display="block";mapObj=null;document.getElementById("map").innerHTML="";setTimeout(loadMap,200);}
-function mapFullClose(){const m=document.getElementById("map");m.classList.remove("full");m.style.height="";m.style.width="";document.body.classList.remove("mapfull");document.getElementById("map-close").style.display="none";if(mapHome){mapHome.insertBefore(m,document.getElementById("map-list"));mapHome.insertBefore(document.getElementById("map-close"),document.getElementById("map-list"));}mapObj=null;document.getElementById("map").innerHTML="";setTimeout(loadMap,200);}
+let mapScreenObj=null;
+async function mapFull(){const scr=document.getElementById("map-screen");scr.style.display="block";document.getElementById("map-close").style.display="block";document.body.appendChild(scr);document.body.appendChild(document.getElementById("map-close"));await new Promise(r=>kakao.maps.load(r));scr.innerHTML="";mapScreenObj=new kakao.maps.Map(scr,{center:mapObj?mapObj.getCenter():new kakao.maps.LatLng(37.68,127.89),level:mapObj?mapObj.getLevel():9});const r=await fetch(SUPABASE_URL+"/rest/v1/locations?select=*&sharing=eq.true",{headers:H()});const d=await r.json();(Array.isArray(d)?d:[]).filter(x=>x.lat&&x.lon).forEach(x=>{new kakao.maps.CustomOverlay({position:new kakao.maps.LatLng(x.lat,x.lon),content:`<div class="veh-label">${x.vehicle||""}</div>`,yAnchor:0.5}).setMap(mapScreenObj);});}
+function mapFullClose(){document.getElementById("map-screen").style.display="none";document.getElementById("map-close").style.display="none";}
 async function loadMap(){
  const list=document.getElementById("map-list");
  if(!window.kakao||!kakao.maps){document.getElementById("map-list").textContent="카카오지도를 불러오지 못했습니다.";return;}
