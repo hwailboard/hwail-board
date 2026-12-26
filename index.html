@@ -18,6 +18,12 @@ button.act{background:#1f4e79;color:#fff;border:0;padding:8px 12px;border-radius
 nav button,button.act{transition:transform .08s,opacity .08s;-webkit-tap-highlight-color:transparent}
 nav button:active,button.act:active,nav button.pressed,button.act.pressed{transform:scale(.92);opacity:.55}
 .hidden{display:none}
+.switch{position:relative;display:inline-block;width:52px;height:30px;flex:none}
+.switch input{opacity:0;width:0;height:0;margin:0;padding:0}
+.slider{position:absolute;inset:0;background:#bbb;border-radius:30px;transition:.2s;cursor:pointer}
+.slider:before{content:"";position:absolute;width:24px;height:24px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 3px #0004}
+.switch input:checked+.slider{background:#2e7d32}
+.switch input:checked+.slider:before{transform:translateX(22px)}
 #member-list,#pending-list{font-size:13px;line-height:1.5}
 #member-list button.act,#pending-list button.act{font-size:12px;padding:5px 8px}
 #inv-month{max-width:100%;min-width:0;-webkit-appearance:none;appearance:none;text-align:center}
@@ -54,7 +60,7 @@ nav button:active,button.act:active,nav button.pressed,button.act.pressed{transf
 <button class="act" style="background:#888" onclick="logout()">로그아웃</button>
 <p class="meta" id="m-status"></p>
 </div>
-<div class="card hidden" id="welcome-card"><h3 id="welcome-text"></h3><button class="act" id="invoice-menu-btn" onclick="showTab('personal')">송장정리</button> <button class="act" style="background:#2e7d32" onclick="enablePush()">새 글 알림 켜기</button> <button class="act" style="background:#666" onclick="toggleSub('password-card')">비밀번호 변경</button> <button class="act" style="background:#888" onclick="logout()">로그아웃</button></div>
+<div class="card hidden" id="welcome-card"><h3 id="welcome-text"></h3><button class="act" id="invoice-menu-btn" onclick="showTab('personal')">송장정리</button> <label style="display:inline-flex;align-items:center;gap:8px;margin:2px;font-size:14px">새 글 알림 <span class="switch"><input type="checkbox" id="push-toggle" onchange="togglePush(this)"><span class="slider"></span></span></label> <button class="act" style="background:#666" onclick="toggleSub('password-card')">비밀번호 변경</button> <button class="act" style="background:#888" onclick="logout()">로그아웃</button></div>
 <div class="card hidden" id="password-card"><h3>비밀번호 변경</h3>
 <input id="pw-current" type="password" placeholder="기존 비밀번호">
 <input id="pw-new" type="password" placeholder="새 비밀번호 (6자 이상)">
@@ -257,19 +263,23 @@ const VAPID_PUBLIC="BHIV9IWw_-tl_LCj55zH4z1SACHBc4bTbhduAEFgtTxxwfzhu-UtdMFYpoAa
 function urlB64ToUint8(b){const pad="=".repeat((4-b.length%4)%4);const raw=atob((b+pad).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(raw,c=>c.charCodeAt(0));}
 async function enablePush(){
  try{
-  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))return alert("이 기기에서는 알림을 켤 수 없습니다. 홈 화면에 추가한 앱으로 열어주세요.");
+  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){alert("이 기기에서는 알림을 켤 수 없습니다. 홈 화면에 추가한 앱으로 열어주세요.");return false;}
   const perm=await Notification.requestPermission();
-  if(perm!=="granted")return alert("알림이 허용되지 않았습니다.");
+  if(perm!=="granted"){alert("알림이 허용되지 않았습니다.");return false;}
   const reg=await navigator.serviceWorker.ready;
   let sub=await reg.pushManager.getSubscription();
   if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64ToUint8(VAPID_PUBLIC)});
   const j=sub.toJSON();
   await refreshSessionIfNeeded(); const r=await fetch(SUPABASE_URL+"/rest/v1/push_subscriptions?on_conflict=endpoint",{method:"POST",headers:{...H(),"Prefer":"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,user_id:myId,vehicle:myVehicle||null})});
   if(!r.ok)throw new Error("save "+r.status+" "+(await r.text()).slice(0,180));
-  alert("새 글 알림이 켜졌습니다.");
- }catch(e){alert("알림을 켜지 못했습니다. ("+(e&&e.name?e.name:"")+" "+(e&&e.message?e.message:e)+")");}
+  return true;
+ }catch(e){alert("알림을 켜지 못했습니다. ("+(e&&e.name?e.name:"")+" "+(e&&e.message?e.message:e)+")");return false;}
 }
 async function clearBadge(){try{if(navigator.clearAppBadge)await navigator.clearAppBadge();const c=await caches.open("board-badge");await c.put("count",new Response("0"));}catch(e){}}
+
+async function togglePush(el){ if(el.checked){ const ok=await enablePush(); if(!ok)el.checked=false; } else { await disablePush(); } }
+async function disablePush(){ try{ const reg=await navigator.serviceWorker.ready; const sub=await reg.pushManager.getSubscription(); if(sub){ await fetch(SUPABASE_URL+"/rest/v1/push_subscriptions?endpoint=eq."+encodeURIComponent(sub.endpoint),{method:"DELETE",headers:H()}); await sub.unsubscribe(); } clearBadge(); }catch(e){} }
+async function initPushToggle(){ try{ if(!("serviceWorker" in navigator)||!("PushManager" in window))return; const reg=await navigator.serviceWorker.ready; const sub=await reg.pushManager.getSubscription(); const el=document.getElementById("push-toggle"); if(el)el.checked=!!sub&&Notification.permission==="granted"; }catch(e){} }
 async function heartbeat(){try{let sid=sessionStorage.getItem("sb_sid");if(!sid){sid=Math.random().toString(36).slice(2)+Date.now();sessionStorage.setItem("sb_sid",sid);}await fetch(SUPABASE_URL+"/rest/v1/presence",{method:"POST",headers:{...HPUB(),"Prefer":"resolution=merge-duplicates"},body:JSON.stringify({session_id:sid,vehicle:myVehicle||null,last_seen_at:new Date().toISOString()})});if(token&&myId)await fetch(SUPABASE_URL+"/rest/v1/profiles?id=eq."+myId,{method:"PATCH",headers:H(),body:JSON.stringify({last_seen_at:new Date().toISOString()})});const el=document.getElementById("online-count");if(el&&token){const since=new Date(Date.now()-120000).toISOString();const r=await fetch(SUPABASE_URL+"/rest/v1/presence?select=vehicle&last_seen_at=gte."+since,{headers:H()});const d=await r.json();if(Array.isArray(d)){const anon=d.filter(x=>!x.vehicle).length;const mem=d.filter(x=>x.vehicle).length;el.textContent="접속 중: 회원 "+mem+"명 / 로그인 안 한 방문자 "+anon+"명";}}}catch(e){}}
 async function recordVisit(){try{const r=await fetchT(SUPABASE_URL+"/rest/v1/rpc/record_visit",{method:"POST",headers:HPUB(),body:"{}"});const d=await r.json();window.visitInfo=Array.isArray(d)?d[0]:d;const el=document.getElementById("visit-count");if(el&&window.visitInfo)el.textContent="방문 횟수: 오늘 "+(window.visitInfo.today_count??window.visitInfo.today??0)+"회 / 전체 "+(window.visitInfo.total_count??window.visitInfo.total??0)+"회";}catch(e){}}
 async function loadNotices(){
@@ -695,7 +705,7 @@ async function saveInvoiceProcessing(){
   loadInvoices(); adminBadge();
 }
 
-(async()=>{await refreshSessionIfNeeded(); showAdmin(); refreshStatus(); loadFree(); clearBadge(); const h=location.hash.replace("#",""); if(["board","free","admin"].includes(h))showTab(h);})();
+(async()=>{await refreshSessionIfNeeded(); showAdmin(); refreshStatus(); loadFree(); clearBadge(); initPushToggle(); const h=location.hash.replace("#",""); if(["board","free","admin"].includes(h))showTab(h);})();
 </script>
 </body>
 </html>
