@@ -331,6 +331,7 @@ async function toggleLocation(el){
  }
 }
 async function loadLocMembers(){
+ await refreshSessionIfNeeded();
  const box=document.getElementById("loc-members"); if(box.dataset.done)return;
  const row=await myLocationRow(); const shared=new Set(row?row.shared_with||[]:[]);
  const mode=document.querySelector('input[name="loc-mode"]:checked')?.value||(row?row.mode:"all"); document.querySelectorAll('input[name="loc-mode"]').forEach(r=>r.checked=r.value===mode);
