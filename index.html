@@ -511,39 +511,76 @@ function invoiceTableHtml(){
   const rows=lines.map(l=>"<tr><td>"+esc(l.ship_date||"")+"</td><td>"+esc(l.category||"")+"</td><td>"+esc(l.from_place||"")+"</td><td>"+esc(l.to_place||"")+"</td><td>"+esc(l.item_name||"")+"</td><td style='text-align:right'>"+(l.quantity==null?"":Number(l.quantity).toLocaleString())+"</td></tr>").join("");
   return "<table><thead><tr><th>출하일자</th><th>구분</th><th>상차지</th><th>하차지</th><th>품목명</th><th>운송량</th></tr></thead><tbody>"+rows+"</tbody></table>";
 }
-function loadScript(src){return new Promise((res,rej)=>{const sc=document.createElement("script");sc.src=src;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);});}
+function makeInvoicePdfBlob(title,lines){
+  const W=1754,H=1240,margin=60,rowH=44,headH=48,titleH=90;
+  const cols=[150,90,230,230,690,144];
+  const perPage=Math.max(1,Math.floor((H-margin*2-titleH-headH)/rowH));
+  const pages=[];
+  for(let start=0;start<lines.length;start+=perPage){
+    const chunk=lines.slice(start,start+perPage);
+    const canvas=document.createElement("canvas");canvas.width=W;canvas.height=H;
+    const ctx=canvas.getContext("2d");
+    ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);
+    ctx.fillStyle="#111";ctx.font="bold 38px -apple-system,sans-serif";ctx.textBaseline="middle";
+    ctx.fillText(title,margin,margin+28);
+    let y=margin+titleH;
+    const heads=["출하일자","구분","상차지","하차지","품목명","운송량"];
+    ctx.fillStyle="#eef4fa";ctx.fillRect(margin,y,W-margin*2,headH);
+    ctx.fillStyle="#111";ctx.font="bold 25px -apple-system,sans-serif";
+    let x=margin;
+    heads.forEach((h,i)=>{ctx.fillText(h,x+10,y+headH/2);x+=cols[i];});
+    y+=headH;ctx.font="25px -apple-system,sans-serif";
+    chunk.forEach(l=>{
+      const vals=[l.ship_date||"",l.category||"",l.from_place||"",l.to_place||"",l.item_name||"",l.quantity==null?"":Number(l.quantity).toLocaleString()];
+      x=margin;
+      vals.forEach((v,i)=>{
+        ctx.save();ctx.beginPath();ctx.rect(x,y,cols[i],rowH);ctx.clip();
+        if(i===5){ctx.textAlign="right";ctx.fillText(String(v),x+cols[i]-10,y+rowH/2);}
+        else{ctx.textAlign="left";ctx.fillText(String(v),x+10,y+rowH/2);}
+        ctx.restore();x+=cols[i];
+      });
+      ctx.strokeStyle="#ddd";ctx.beginPath();ctx.moveTo(margin,y+rowH);ctx.lineTo(W-margin,y+rowH);ctx.stroke();
+      y+=rowH;
+    });
+    pages.push(canvas.toDataURL("image/jpeg",0.92));
+  }
+  const enc=new TextEncoder();
+  const parts=[];let offset=0;const offsets=[];
+  const push=data=>{const b=typeof data==="string"?enc.encode(data):data;parts.push(b);offset+=b.length;};
+  const obj=(num,body)=>{offsets[num]=offset;push(num+" 0 obj\n");if(typeof body==="function")body();else push(body);push("\nendobj\n");};
+  push("%PDF-1.4\n");
+  const pageNums=pages.map((_,i)=>3+i*3);
+  obj(1,"<< /Type /Catalog /Pages 2 0 R >>");
+  obj(2,"<< /Type /Pages /Kids ["+pageNums.map(n=>n+" 0 R").join(" ")+"] /Count "+pages.length+" >>");
+  pages.forEach((dataUrl,i)=>{
+    const pageNum=3+i*3,contentNum=4+i*3,imageNum=5+i*3;
+    const b64=dataUrl.split(",")[1];
+    const bin=atob(b64);const img=new Uint8Array(bin.length);
+    for(let j=0;j<bin.length;j++)img[j]=bin.charCodeAt(j);
+    obj(pageNum,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /Im"+i+" "+imageNum+" 0 R >> >> /Contents "+contentNum+" 0 R >>");
+    const content="q 842 0 0 595 0 0 cm /Im"+i+" Do Q";
+    obj(contentNum,"<< /Length "+content.length+" >>\nstream\n"+content+"\nendstream");
+    obj(imageNum,()=>{push("<< /Type /XObject /Subtype /Image /Width "+W+" /Height "+H+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+img.length+" >>\nstream\n");push(img);push("\nendstream");});
+  });
+  const xref=offset;const count=3+pages.length*3;
+  push("xref\n0 "+count+"\n0000000000 65535 f \n");
+  for(let i=1;i<count;i++)push(String(offsets[i]).padStart(10,"0")+" 00000 n \n");
+  push("trailer\n<< /Size "+count+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF");
+  return new Blob(parts,{type:"application/pdf"});
+}
 async function printInvoices(){
   const lines=window.currentInvoiceLines||[];
   if(!lines.length) return alert("PDF로 만들 정리 기록이 없습니다.");
   const title=(myVehicle?myVehicle+"호 ":"")+"송장정리 "+(window.currentInvoiceMonth||"");
-  const box=document.createElement("div");
-  box.style.cssText="position:fixed;left:-10000px;top:0;width:1100px;background:#fff;color:#111;padding:36px;font-family:-apple-system,sans-serif";
-  box.innerHTML="<h2 style='margin:0 0 18px;font-size:28px'>"+esc(title)+"</h2>"+invoiceTableHtml().replace("<table>","<table style='width:100%;border-collapse:collapse;font-size:17px'>").replaceAll("<th>","<th style='background:#eef4fa;border-bottom:1px solid #ccc;padding:9px 7px;text-align:left;white-space:nowrap'>").replaceAll("<td>","<td style='border-bottom:1px solid #ddd;padding:9px 7px;text-align:left;vertical-align:top'>");
-  document.body.appendChild(box);
   try{
-    if(!window.html2canvas) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
-    if(!window.jspdf) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
-    const canvas=await html2canvas(box,{scale:2,backgroundColor:"#ffffff"});
-    const pdf=new jspdf.jsPDF({orientation:"landscape",unit:"mm",format:"a4"});
-    const pageW=297,pageH=210,margin=10,imgW=pageW-margin*2;
-    const imgH=canvas.height*imgW/canvas.width;
-    const img=canvas.toDataURL("image/jpeg",0.92);
-    let y=margin,remain=imgH;
-    pdf.addImage(img,"JPEG",margin,y,imgW,imgH);
-    remain-=pageH-margin*2;
-    while(remain>0){pdf.addPage();y=margin-(imgH-remain);pdf.addImage(img,"JPEG",margin,y,imgW,imgH);remain-=pageH-margin*2;}
-    const blob=pdf.output("blob");
+    const blob=makeInvoicePdfBlob(title,lines);
     const file=new File([blob],title+".pdf",{type:"application/pdf"});
     if(navigator.canShare&&navigator.canShare({files:[file]})){
-      await navigator.share({files:[file],title:title});
-    }else{
-      const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=title+".pdf";document.body.appendChild(a);a.click();a.remove();
-      setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+      try{await navigator.share({files:[file],title:title});return;}catch(e){if(e&&e.name==="AbortError")return;}
     }
-  }catch(e){
-    if(e&&e.name==="AbortError") return;
-    alert("PDF를 만들지 못했습니다. 다시 눌러 주세요.");
-  }finally{box.remove();}
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=title+".pdf";document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }catch(e){alert("PDF를 만들지 못했습니다. 다시 눌러 주세요.");}
 }
 function downloadInvoiceExcel(){
   const lines=window.currentInvoiceLines||[];
