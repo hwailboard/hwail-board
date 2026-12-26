@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>화일 개인차 차주회 게시판</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="화일게시판"><meta name="theme-color" content="#1f4e79">
-<style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><style>
+body.dark{background:#15181c;color:#e8e8e8}body.dark .card{background:#22262c;color:#e8e8e8}body.dark nav button{background:#2c3138;color:#e8e8e8}body.dark nav button.on{background:#1f4e79;color:#fff}body.dark input,body.dark textarea,body.dark select{background:#1b1f24;color:#e8e8e8;border-color:#444}body.dark .meta{color:#aaa}body.dark header{background:#16324f}#map{height:420px;border-radius:10px;z-index:0}
 body{font-family:-apple-system,'Malgun Gothic',sans-serif;margin:0;background:#f5f5f5;color:#222}
 header{background:#1f4e79;color:#fff;padding:16px}
 main{max-width:760px;margin:0 auto;padding:12px}
@@ -45,6 +46,8 @@ nav button:active,button.act:active,nav button.pressed,button.act.pressed{transf
 <button data-tab="smart">스마트상차</button>
 <button data-tab="traffic">교통정보</button>
 <button data-tab="fuel">최저가주유소</button>
+<button data-tab="map" id="nav-map" class="hidden">지도</button>
+<button data-tab="settings" id="nav-settings" class="hidden">설정</button>
 <button data-tab="admin" id="nav-admin" class="hidden">관리자 <span id="admin-badge"></span></button>
 </nav>
 
@@ -60,7 +63,7 @@ nav button:active,button.act:active,nav button.pressed,button.act.pressed{transf
 <button class="act" style="background:#888" onclick="logout()">로그아웃</button>
 <p class="meta" id="m-status"></p>
 </div>
-<div class="card hidden" id="welcome-card"><h3 id="welcome-text"></h3><button class="act" id="invoice-menu-btn" onclick="showTab('personal')">송장정리</button> <label style="display:inline-flex;align-items:center;gap:8px;margin:2px;font-size:14px">새 글 알림 <span class="switch"><input type="checkbox" id="push-toggle" onchange="togglePush(this)"><span class="slider"></span></span></label> <button class="act" style="background:#666" onclick="toggleSub('password-card')">비밀번호 변경</button> <button class="act" style="background:#888" onclick="logout()">로그아웃</button></div>
+<div class="card hidden" id="welcome-card"><h3 id="welcome-text"></h3><button class="act" id="invoice-menu-btn" onclick="showTab('personal')">송장정리</button> <button class="act" style="background:#666" onclick="toggleSub('password-card')">비밀번호 변경</button> <button class="act" style="background:#888" onclick="logout()">로그아웃</button></div>
 <div class="card hidden" id="password-card"><h3>비밀번호 변경</h3>
 <input id="pw-current" type="password" placeholder="기존 비밀번호">
 <input id="pw-new" type="password" placeholder="새 비밀번호 (6자 이상)">
@@ -206,7 +209,21 @@ nav button:active,button.act:active,nav button.pressed,button.act.pressed{transf
 <button class="act" onclick="logout()">로그아웃</button>
 </div>
 </section>
+<section id="tab-map" class="hidden"><div class="card"><h3>위치 지도</h3><p class="meta">위치공유를 켠 회원만 표시됩니다. 게시판을 열어 둔 동안 위치가 갱신됩니다.</p><div id="map"></div><p id="map-list" class="meta"></p><button class="act" onclick="loadMap()">새로고침</button></div></section>
+<section id="tab-settings" class="hidden">
+<div class="card"><h3>설정</h3>
+<p><label style="display:inline-flex;align-items:center;gap:8px">새 글 알림 <span class="switch"><input type="checkbox" id="push-toggle" onchange="togglePush(this)"><span class="slider"></span></span></label></p>
+<p><label style="display:inline-flex;align-items:center;gap:8px">야간모드 <span class="switch"><input type="checkbox" id="theme-toggle" onchange="toggleTheme(this)"><span class="slider"></span></span></label> <span class="meta">끄면 주간모드</span></p>
+<p><label style="display:inline-flex;align-items:center;gap:8px">위치공유 <span class="switch"><input type="checkbox" id="loc-toggle" onchange="toggleLocation(this)"><span class="slider"></span></span></label></p>
+<div id="loc-options" class="hidden">
+<p><label><input type="radio" name="loc-mode" value="all" style="width:auto" onchange="saveLocOptions()"> 전체공개 (승인 회원 모두)</label><br>
+<label><input type="radio" name="loc-mode" value="selected" style="width:auto" onchange="saveLocOptions()"> 특정 회원만</label></p>
+<div id="loc-members"></div>
+</div>
+<p class="meta" id="loc-status"></p>
+</div></section>
 </main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 // 아래 두 값을 Supabase 프로젝트 값으로 바꾸세요
 const SUPABASE_URL = "https://ajcgprxycmgrwypknsoh.supabase.co";
@@ -222,11 +239,13 @@ const media = u => { if(!u) return ""; const e=esc(u); const g=u.match(/docs\.go
 async function uploadFile(input){ const f=input.files[0]; if(!f) return null; const name=Date.now()+"-"+f.name.replace(/[^\w.\-]/g,"_"); const r=await fetch(SUPABASE_URL+"/storage/v1/object/board-files/"+name,{method:"POST",headers:{"apikey":SUPABASE_KEY,"Authorization":"Bearer "+(token||SUPABASE_KEY),"Content-Type":f.type},body:f}); if(!r.ok) throw new Error("upload"); return SUPABASE_URL+"/storage/v1/object/public/board-files/"+name; }
 const fmt = t => new Date(t).toLocaleString("ko-KR",{dateStyle:"medium",timeStyle:"short"});
 function showTab(name){
-  if((name==="board"||name==="free"||name==="personal")&&!localStorage.getItem("sb_token")){ alert("로그인 후 이용할 수 있습니다."); return; }
+  if((name==="board"||name==="free"||name==="personal"||name==="map"||name==="settings")&&!localStorage.getItem("sb_token")){ alert("로그인 후 이용할 수 있습니다."); return; }
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.tab===name));
-  ["home","notice","faq","board","free","personal","daegu","date","smart","traffic","fuel","admin"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==name));
+  ["home","notice","faq","board","free","personal","daegu","date","smart","traffic","fuel","map","settings","admin"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==name));
   if(name==="fuel"&&!window.fuelLoaded){window.fuelLoaded=true;loadFactoryFuel();}
   if(name==="personal")loadInvoices();
+  if(name==="map")loadMap();
+  if(name==="settings")initSettings();
 }
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 function haptic(){try{if(navigator.vibrate)navigator.vibrate(12);}catch(e){}try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;window._clickCtx=window._clickCtx||new AC();const ctx=window._clickCtx;if(ctx.state==="suspended")ctx.resume();const o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";o.frequency.value=1800;g.gain.setValueAtTime(.06,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.05);o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+.06);}catch(e){}}
@@ -280,6 +299,51 @@ async function clearBadge(){try{if(navigator.clearAppBadge)await navigator.clear
 async function togglePush(el){ if(el.checked){ const ok=await enablePush(); if(!ok)el.checked=false; } else { await disablePush(); } }
 async function disablePush(){ try{ const reg=await navigator.serviceWorker.ready; const sub=await reg.pushManager.getSubscription(); if(sub){ await fetch(SUPABASE_URL+"/rest/v1/push_subscriptions?endpoint=eq."+encodeURIComponent(sub.endpoint),{method:"DELETE",headers:H()}); await sub.unsubscribe(); } clearBadge(); }catch(e){} }
 async function initPushToggle(){ try{ if(!("serviceWorker" in navigator)||!("PushManager" in window))return; const reg=await navigator.serviceWorker.ready; const sub=await reg.pushManager.getSubscription(); const el=document.getElementById("push-toggle"); if(el)el.checked=!!sub&&Notification.permission==="granted"; }catch(e){} }
+
+function applyTheme(){const d=localStorage.getItem("theme")==="dark";document.body.classList.toggle("dark",d);const t=document.getElementById("theme-toggle");if(t)t.checked=d;}
+function toggleTheme(el){localStorage.setItem("theme",el.checked?"dark":"light");applyTheme();}
+let locWatch=null,mapObj=null,mapMarkers=[];
+async function myLocationRow(){const r=await fetch(SUPABASE_URL+"/rest/v1/locations?select=*&user_id=eq."+myId,{headers:H()});const d=await r.json();return Array.isArray(d)&&d[0]?d[0]:null;}
+async function upsertLocation(patch){const row=Object.assign({user_id:myId,vehicle:myVehicle||null,updated_at:new Date().toISOString()},patch);const r=await fetch(SUPABASE_URL+"/rest/v1/locations?on_conflict=user_id",{method:"POST",headers:{...H(),"Prefer":"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(row)});if(!r.ok)throw new Error(await r.text());}
+function locOptions(){const mode=document.querySelector('input[name="loc-mode"]:checked')?.value||"all";const shared=[...document.querySelectorAll(".loc-member:checked")].map(x=>x.value);return{mode,shared_with:shared};}
+async function saveLocOptions(){try{await upsertLocation(locOptions());document.getElementById("loc-status").textContent="위치공유 범위를 저장했습니다.";}catch(e){alert("저장하지 못했습니다.");}}
+async function toggleLocation(el){
+ const opt=document.getElementById("loc-options");
+ if(el.checked){
+   opt.classList.remove("hidden"); await loadLocMembers();
+   if(!navigator.geolocation){alert("이 기기에서는 위치를 확인할 수 없습니다.");el.checked=false;return;}
+   try{await upsertLocation(Object.assign({sharing:true},locOptions()));}catch(e){alert("위치공유를 켜지 못했습니다.");el.checked=false;return;}
+   const send=pos=>{upsertLocation({sharing:true,lat:pos.coords.latitude,lon:pos.coords.longitude}).then(()=>{document.getElementById("loc-status").textContent="위치를 공유 중입니다. "+new Date().toLocaleTimeString("ko-KR");}).catch(()=>{});};
+   navigator.geolocation.getCurrentPosition(send,e=>{alert("위치 권한을 허용해 주세요.");el.checked=false;toggleLocation(el);},{enableHighAccuracy:true,timeout:10000});
+   if(locWatch!==null)navigator.geolocation.clearWatch(locWatch);
+   locWatch=navigator.geolocation.watchPosition(send,()=>{},{enableHighAccuracy:false,maximumAge:30000});
+ }else{
+   opt.classList.add("hidden");
+   if(locWatch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(locWatch); locWatch=null;
+   try{await upsertLocation({sharing:false});}catch(e){}
+   document.getElementById("loc-status").textContent="위치공유를 껐습니다.";
+ }
+}
+async function loadLocMembers(){
+ const box=document.getElementById("loc-members"); if(box.dataset.done)return;
+ const row=await myLocationRow(); const shared=new Set(row?row.shared_with||[]:[]);
+ const mode=row?row.mode:"all"; document.querySelectorAll('input[name="loc-mode"]').forEach(r=>r.checked=r.value===mode);
+ box.innerHTML=Object.keys(NAMES).filter(v=>v!==myVehicle).sort().map(v=>`<label style="display:block;padding:4px 0"><input type="checkbox" class="loc-member" value="${v}" style="width:auto" ${shared.has(v)?"checked":""} onchange="saveLocOptions()"> ${v}호 ${NAMES[v]}</label>`).join("");
+ box.dataset.done="1";
+}
+async function initSettings(){applyTheme();initPushToggle();try{const row=await myLocationRow();const t=document.getElementById("loc-toggle");if(row&&row.sharing){t.checked=true;document.getElementById("loc-options").classList.remove("hidden");await loadLocMembers();if(locWatch===null)toggleLocation(t);}}catch(e){}}
+async function loadMap(){
+ const list=document.getElementById("map-list");
+ if(!window.L){list.textContent="지도를 불러오지 못했습니다.";return;}
+ if(!mapObj){mapObj=L.map("map").setView([37.68,127.89],8);L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(mapObj);}
+ setTimeout(()=>mapObj.invalidateSize(),100);
+ mapMarkers.forEach(m=>m.remove());mapMarkers=[];
+ const r=await fetch(SUPABASE_URL+"/rest/v1/locations?select=*&sharing=eq.true",{headers:H()});const d=await r.json();
+ const rows=Array.isArray(d)?d.filter(x=>x.lat&&x.lon):[];
+ rows.forEach(x=>{const label=(x.vehicle?x.vehicle+"호 ":"")+(NAMES[x.vehicle]||"");const m=L.marker([x.lat,x.lon]).addTo(mapObj).bindPopup(label+"<br>"+fmt(x.updated_at));mapMarkers.push(m);});
+ if(rows.length)mapObj.fitBounds(rows.map(x=>[x.lat,x.lon]),{padding:[30,30],maxZoom:12});
+ list.textContent=rows.length?rows.map(x=>(x.vehicle||"")+"호 "+(NAMES[x.vehicle]||"")+" · "+fmt(x.updated_at)).join(" / "):"지금 위치를 공유 중인 회원이 없습니다.";
+}
 async function heartbeat(){try{let sid=sessionStorage.getItem("sb_sid");if(!sid){sid=Math.random().toString(36).slice(2)+Date.now();sessionStorage.setItem("sb_sid",sid);}await fetch(SUPABASE_URL+"/rest/v1/presence",{method:"POST",headers:{...HPUB(),"Prefer":"resolution=merge-duplicates"},body:JSON.stringify({session_id:sid,vehicle:myVehicle||null,last_seen_at:new Date().toISOString()})});if(token&&myId)await fetch(SUPABASE_URL+"/rest/v1/profiles?id=eq."+myId,{method:"PATCH",headers:H(),body:JSON.stringify({last_seen_at:new Date().toISOString()})});const el=document.getElementById("online-count");if(el&&token){const since=new Date(Date.now()-120000).toISOString();const r=await fetch(SUPABASE_URL+"/rest/v1/presence?select=vehicle&last_seen_at=gte."+since,{headers:H()});const d=await r.json();if(Array.isArray(d)){const anon=d.filter(x=>!x.vehicle).length;const mem=d.filter(x=>x.vehicle).length;el.textContent="접속 중: 회원 "+mem+"명 / 로그인 안 한 방문자 "+anon+"명";}}}catch(e){}}
 async function recordVisit(){try{const r=await fetchT(SUPABASE_URL+"/rest/v1/rpc/record_visit",{method:"POST",headers:HPUB(),body:"{}"});const d=await r.json();window.visitInfo=Array.isArray(d)?d[0]:d;const el=document.getElementById("visit-count");if(el&&window.visitInfo)el.textContent="방문 횟수: 오늘 "+(window.visitInfo.today_count??window.visitInfo.today??0)+"회 / 전체 "+(window.visitInfo.total_count??window.visitInfo.total??0)+"회";}catch(e){}}
 async function loadNotices(){
@@ -317,7 +381,7 @@ async function myProfile(){ if(!myId) return null; const r=await fetch(SUPABASE_
 const PERSONAL_VEHICLES=["2208", "2209", "2213", "2214", "2217", "2219", "2221", "2224", "2226", "2228", "2229", "2232", "2233", "2239", "2245", "2247", "2248", "2254", "5469", "5476", "5488", "5523", "6645", "6664", "9578", "9787"];
 const NAMES={"2208":"함충인","2209":"김경래","2213":"이상규","2214":"정지봉","2217":"최성문","2219":"유기형","2221":"손영기","2224":"공명석","2226":"선상수","2228":"이승현","2229":"주태형","2232":"정의재","2233":"박한민","2239":"정석진","2245":"남윤길","2247":"배진우","2248":"최재혁","2254":"박영덕","5469":"김동인","5476":"최태수","5488":"김무남","5523":"최화동","6645":"장명규","6664":"이윤복","9578":"김유희","9787":"이경후"};
 function toggleSub(id){document.getElementById(id).classList.toggle("hidden");}
-async function refreshStatus(){ const el=document.getElementById("m-status"); const hs=document.getElementById("login-state"); const set=t=>{if(el)el.textContent=t; if(hs)hs.textContent=t;}; const navAdmin=document.getElementById("nav-admin"); if(!token){if(navAdmin)navAdmin.classList.add("hidden");set("로그인 안 됨");document.getElementById("login-card").classList.remove("hidden");document.getElementById("welcome-card").classList.add("hidden");return;} const pr0=await myProfile(); myIsAdmin=!!(pr0&&pr0.is_admin); if(pr0&&pr0.vehicle)myVehicle=pr0.vehicle; const ib0=document.getElementById("invoice-menu-btn"); if(ib0){ib0.textContent=(myVehicle?myVehicle+"호 ":"")+"송장정리"; ib0.classList.toggle("hidden",!(myEmail===ADMIN_EMAIL||myIsAdmin||(pr0&&pr0.approved)));} if((myEmail===ADMIN_EMAIL||myIsAdmin)){if(navAdmin)navAdmin.classList.remove("hidden");set("관리자로 로그인 중");document.getElementById("login-card").classList.add("hidden");document.getElementById("welcome-card").classList.remove("hidden");document.getElementById("welcome-text").textContent="관리자님 수고하십니다."; showAdmin(); loadNotices(); adminBadge(); return;} if(navAdmin)navAdmin.classList.add("hidden"); const pr=await myProfile(); if(pr){myVehicle=pr.vehicle; const ib=document.getElementById("invoice-menu-btn"); if(ib)ib.textContent=myVehicle+"호 송장정리";document.getElementById("login-card").classList.add("hidden");const wc=document.getElementById("welcome-card");wc.classList.remove("hidden");document.getElementById("welcome-text").textContent=(NAMES[pr.vehicle]?NAMES[pr.vehicle]+" 회원님 환영합니다.":pr.vehicle+"호 회원님 환영합니다.")+(pr.approved?"":" (승인 대기 중)");localStorage.setItem("sb_vehicle",myVehicle);set(pr.vehicle+"호 회원으로 로그인 중"+(pr.approved?" (승인됨)":" (승인 대기 중)"));} else set("로그인 중"); }
+async function refreshStatus(){ const el=document.getElementById("m-status"); const hs=document.getElementById("login-state"); const set=t=>{if(el)el.textContent=t; if(hs)hs.textContent=t;}; const navAdmin=document.getElementById("nav-admin"); const navSet=document.getElementById("nav-settings"),navMap=document.getElementById("nav-map"); if(!token){if(navAdmin)navAdmin.classList.add("hidden"); if(navSet)navSet.classList.add("hidden"); if(navMap)navMap.classList.add("hidden");set("로그인 안 됨");document.getElementById("login-card").classList.remove("hidden");document.getElementById("welcome-card").classList.add("hidden");return;} if(navSet)navSet.classList.remove("hidden"); if(navMap)navMap.classList.remove("hidden"); const pr0=await myProfile(); myIsAdmin=!!(pr0&&pr0.is_admin); if(pr0&&pr0.vehicle)myVehicle=pr0.vehicle; const ib0=document.getElementById("invoice-menu-btn"); if(ib0){ib0.textContent=(myVehicle?myVehicle+"호 ":"")+"송장정리"; ib0.classList.toggle("hidden",!(myEmail===ADMIN_EMAIL||myIsAdmin||(pr0&&pr0.approved)));} if((myEmail===ADMIN_EMAIL||myIsAdmin)){if(navAdmin)navAdmin.classList.remove("hidden");set("관리자로 로그인 중");document.getElementById("login-card").classList.add("hidden");document.getElementById("welcome-card").classList.remove("hidden");document.getElementById("welcome-text").textContent="관리자님 수고하십니다."; showAdmin(); loadNotices(); adminBadge(); return;} if(navAdmin)navAdmin.classList.add("hidden"); const pr=await myProfile(); if(pr){myVehicle=pr.vehicle; const ib=document.getElementById("invoice-menu-btn"); if(ib)ib.textContent=myVehicle+"호 송장정리";document.getElementById("login-card").classList.add("hidden");const wc=document.getElementById("welcome-card");wc.classList.remove("hidden");document.getElementById("welcome-text").textContent=(NAMES[pr.vehicle]?NAMES[pr.vehicle]+" 회원님 환영합니다.":pr.vehicle+"호 회원님 환영합니다.")+(pr.approved?"":" (승인 대기 중)");localStorage.setItem("sb_vehicle",myVehicle);set(pr.vehicle+"호 회원으로 로그인 중"+(pr.approved?" (승인됨)":" (승인 대기 중)"));} else set("로그인 중"); }
 async function changePassword(){
   const cur=document.getElementById("pw-current").value;
   const nw=document.getElementById("pw-new").value;
@@ -705,7 +769,7 @@ async function saveInvoiceProcessing(){
   loadInvoices(); adminBadge();
 }
 
-(async()=>{await refreshSessionIfNeeded(); showAdmin(); refreshStatus(); loadFree(); clearBadge(); initPushToggle(); const h=location.hash.replace("#",""); if(["board","free","admin"].includes(h))showTab(h);})();
+applyTheme();(async()=>{await refreshSessionIfNeeded(); showAdmin(); refreshStatus(); loadFree(); clearBadge(); initPushToggle(); const h=location.hash.replace("#",""); if(["board","free","admin"].includes(h))showTab(h);})();
 </script>
 </body>
 </html>
