@@ -28,7 +28,6 @@ button.act{background:#1f4e79;color:#fff;border:0;padding:8px 12px;border-radius
 <button data-tab="faq">회칙·질문</button>
 <button data-tab="board">건의·불만</button>
 <button data-tab="free">자유게시판</button>
-<button data-tab="personal">개인메뉴</button>
 <button data-tab="daegu">대구/광주 대기등록</button>
 <button data-tab="date" style="font-size:13px">울산/성남/대구 생산일자전송</button>
 <button data-tab="smart">스마트상차</button>
@@ -49,7 +48,7 @@ button.act{background:#1f4e79;color:#fff;border:0;padding:8px 12px;border-radius
 <button class="act" style="background:#888" onclick="logout()">로그아웃</button>
 <p class="meta" id="m-status"></p>
 </div>
-<div class="card hidden" id="welcome-card"><h3 id="welcome-text"></h3><button class="act" style="background:#888" onclick="logout()">로그아웃</button></div>
+<div class="card hidden" id="welcome-card"><h3 id="welcome-text"></h3><button class="act" id="invoice-menu-btn" onclick="showTab('personal')">송장정리</button> <button class="act" style="background:#888" onclick="logout()">로그아웃</button></div>
 <div id="home-notices"></div>
 <div class="card"><img src="main.jpg" style="width:100%;border-radius:8px"></div>
 </section>
@@ -210,13 +209,14 @@ const esc = s => (s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;
 const media = u => { if(!u) return ""; const e=esc(u); const g=u.match(/docs\.google\.com\/spreadsheets\/d\/([\w-]+)/); if(g) return `<iframe src="https://docs.google.com/spreadsheets/d/${g[1]}/preview" style="width:100%;height:480px;border:1px solid #ddd;border-radius:8px"></iframe>`; if(/\.(xlsx|xls|csv)(\?|$)/i.test(u)) return `<iframe src="https://view.officeapps.live.com/op/view.aspx?src=${encodeURIComponent(u)}" style="width:100%;height:480px;border:1px solid #ddd;border-radius:8px"></iframe>`; if(/\.pdf(\?|$)/i.test(u)) return `<iframe src="${e}" style="width:100%;height:480px;border:1px solid #ddd;border-radius:8px"></iframe>`; if(/\.(mp4|mov|webm)(\?|$)/i.test(u)) return `<video src="${e}" controls style="width:100%;border-radius:8px"></video>`; if(/\.(png|jpg|jpeg|gif|webp)(\?|$)/i.test(u)) return `<img src="${e}" style="width:100%;border-radius:8px">`; return `<p><a href="${e}" target="_blank">첨부 파일 열기</a></p>`; };
 async function uploadFile(input){ const f=input.files[0]; if(!f) return null; const name=Date.now()+"-"+f.name.replace(/[^\w.\-]/g,"_"); const r=await fetch(SUPABASE_URL+"/storage/v1/object/board-files/"+name,{method:"POST",headers:{"apikey":SUPABASE_KEY,"Authorization":"Bearer "+(token||SUPABASE_KEY),"Content-Type":f.type},body:f}); if(!r.ok) throw new Error("upload"); return SUPABASE_URL+"/storage/v1/object/public/board-files/"+name; }
 const fmt = t => new Date(t).toLocaleString("ko-KR",{dateStyle:"medium",timeStyle:"short"});
-document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
-  if((b.dataset.tab==="board"||b.dataset.tab==="free"||b.dataset.tab==="personal")&&!localStorage.getItem("sb_token")){ alert("로그인 후 이용할 수 있습니다."); return; }
-  document.querySelectorAll("nav button").forEach(x=>x.classList.remove("on")); b.classList.add("on");
-  ["home","notice","faq","board","free","personal","daegu","date","smart","traffic","fuel","admin"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==b.dataset.tab));
-  if(b.dataset.tab==="fuel"&&!window.fuelLoaded){window.fuelLoaded=true;loadFactoryFuel();}
-  if(b.dataset.tab==="personal")loadInvoices();
-});
+function showTab(name){
+  if((name==="board"||name==="free"||name==="personal")&&!localStorage.getItem("sb_token")){ alert("로그인 후 이용할 수 있습니다."); return; }
+  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.tab===name));
+  ["home","notice","faq","board","free","personal","daegu","date","smart","traffic","fuel","admin"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==name));
+  if(name==="fuel"&&!window.fuelLoaded){window.fuelLoaded=true;loadFactoryFuel();}
+  if(name==="personal")loadInvoices();
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 let noticesCache=[], editingId=null;
 
 function acctBtn(body){
@@ -279,7 +279,7 @@ function setSession(d,email){ token=d.access_token; myEmail=email; myId=d.user?d
 async function myProfile(){ if(!myId) return null; const r=await fetch(SUPABASE_URL+"/rest/v1/profiles?select=*&id=eq."+myId,{headers:H()}); const d=await r.json(); return Array.isArray(d)&&d[0]?d[0]:null; }
 const NAMES={"2208":"함충인","2209":"김경래","2213":"이상규","2214":"정지봉","2217":"최성문","2219":"유기형","2221":"손영기","2224":"공명석","2226":"선상수","2228":"이승현","2229":"주태형","2232":"정의재","2233":"박한민","2239":"정석진","2245":"남윤길","2247":"배진우","2248":"최재혁","2254":"박영덕","5469":"김동인","5476":"최태수","5488":"김무남","5523":"최화동","6645":"장명규","6664":"이윤복","9578":"김유희","9787":"이경후"};
 function toggleSub(id){document.getElementById(id).classList.toggle("hidden");}
-async function refreshStatus(){ const el=document.getElementById("m-status"); const hs=document.getElementById("login-state"); const set=t=>{if(el)el.textContent=t; if(hs)hs.textContent=t;}; if(!token){set("로그인 안 됨");document.getElementById("login-card").classList.remove("hidden");document.getElementById("welcome-card").classList.add("hidden");return;} const pr0=await myProfile(); myIsAdmin=!!(pr0&&pr0.is_admin); if((myEmail===ADMIN_EMAIL||myIsAdmin)){set("관리자로 로그인 중");document.getElementById("login-card").classList.add("hidden");document.getElementById("welcome-card").classList.remove("hidden");document.getElementById("welcome-text").textContent="관리자님 수고하십니다."; showAdmin(); loadNotices(); adminBadge(); return;} const pr=await myProfile(); if(pr){myVehicle=pr.vehicle;document.getElementById("login-card").classList.add("hidden");const wc=document.getElementById("welcome-card");wc.classList.remove("hidden");document.getElementById("welcome-text").textContent=(NAMES[pr.vehicle]?NAMES[pr.vehicle]+" 회원님 환영합니다.":pr.vehicle+"호 회원님 환영합니다.")+(pr.approved?"":" (승인 대기 중)");localStorage.setItem("sb_vehicle",myVehicle);set(pr.vehicle+"호 회원으로 로그인 중"+(pr.approved?" (승인됨)":" (승인 대기 중)"));} else set("로그인 중"); }
+async function refreshStatus(){ const el=document.getElementById("m-status"); const hs=document.getElementById("login-state"); const set=t=>{if(el)el.textContent=t; if(hs)hs.textContent=t;}; if(!token){set("로그인 안 됨");document.getElementById("login-card").classList.remove("hidden");document.getElementById("welcome-card").classList.add("hidden");return;} const pr0=await myProfile(); myIsAdmin=!!(pr0&&pr0.is_admin); if(pr0&&pr0.vehicle)myVehicle=pr0.vehicle; const ib0=document.getElementById("invoice-menu-btn"); if(ib0)ib0.textContent=(myVehicle?myVehicle+"호 ":"")+"송장정리"; if((myEmail===ADMIN_EMAIL||myIsAdmin)){set("관리자로 로그인 중");document.getElementById("login-card").classList.add("hidden");document.getElementById("welcome-card").classList.remove("hidden");document.getElementById("welcome-text").textContent="관리자님 수고하십니다."; showAdmin(); loadNotices(); adminBadge(); return;} const pr=await myProfile(); if(pr){myVehicle=pr.vehicle; const ib=document.getElementById("invoice-menu-btn"); if(ib)ib.textContent=myVehicle+"호 송장정리";document.getElementById("login-card").classList.add("hidden");const wc=document.getElementById("welcome-card");wc.classList.remove("hidden");document.getElementById("welcome-text").textContent=(NAMES[pr.vehicle]?NAMES[pr.vehicle]+" 회원님 환영합니다.":pr.vehicle+"호 회원님 환영합니다.")+(pr.approved?"":" (승인 대기 중)");localStorage.setItem("sb_vehicle",myVehicle);set(pr.vehicle+"호 회원으로 로그인 중"+(pr.approved?" (승인됨)":" (승인 대기 중)"));} else set("로그인 중"); }
 async function memberSignup(){
   const v=document.getElementById("m-vehicle").value.trim(), pw=document.getElementById("m-pass").value;
   if(!v||!pw) return alert("차량번호와 비밀번호를 적어주세요.");
