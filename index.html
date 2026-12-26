@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>화일 개인차 차주회 게시판</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="화일게시판"><meta name="theme-color" content="#1f4e79">
 <style>
-body.dark{background:#15181c;color:#e8e8e8}body.dark .card{background:#22262c;color:#e8e8e8}body.dark nav button{background:#2c3138;color:#e8e8e8}body.dark nav button.on{background:#1f4e79;color:#fff}body.dark input,body.dark textarea,body.dark select{background:#1b1f24;color:#e8e8e8;border-color:#444}body.dark .meta{color:#aaa}body.dark header{background:#16324f}#map{height:420px;border-radius:10px;z-index:0}.veh-label{background:#1f4e79;color:#fff;border:2px solid #fff;border-radius:14px;padding:2px 8px;font-size:13px;font-weight:700;white-space:nowrap;box-shadow:0 1px 4px #0006;text-align:center}
+body.dark{background:#15181c;color:#e8e8e8}body.dark .card{background:#22262c;color:#e8e8e8}body.dark nav button{background:#2c3138;color:#e8e8e8}body.dark nav button.on{background:#1f4e79;color:#fff}body.dark input,body.dark textarea,body.dark select{background:#1b1f24;color:#e8e8e8;border-color:#444}body.dark .meta{color:#aaa}body.dark header{background:#16324f}#map{height:420px;border-radius:10px;z-index:0}#map.full{position:fixed;inset:0;height:100dvh;border-radius:0;z-index:999}#map-close{position:fixed;top:14px;right:14px;z-index:1000;display:none}.veh-label{background:#1f4e79;color:#fff;border:2px solid #fff;border-radius:14px;padding:2px 8px;font-size:13px;font-weight:700;white-space:nowrap;box-shadow:0 1px 4px #0006;text-align:center}
 body{font-family:-apple-system,'Malgun Gothic',sans-serif;margin:0;background:#f5f5f5;color:#222}
 header{background:#1f4e79;color:#fff;padding:16px}
 main{max-width:760px;margin:0 auto;padding:12px}
@@ -209,7 +209,7 @@ nav button:active,button.act:active,nav button.pressed,button.act.pressed{transf
 <button class="act" onclick="logout()">로그아웃</button>
 </div>
 </section>
-<section id="tab-map" class="hidden"><div class="card"><h3>위치 지도</h3><p class="meta">위치공유를 켠 회원만 표시됩니다. 게시판을 열어 둔 동안 위치가 갱신됩니다.</p><div id="map"></div><p id="map-list" class="meta"></p><button class="act" onclick="loadMap()">위치 새로고침</button></div></section>
+<section id="tab-map" class="hidden"><div class="card"><h3>위치 지도</h3><p class="meta">위치공유를 켠 회원만 표시됩니다. 게시판을 열어 둔 동안 위치가 갱신됩니다.</p><div id="map" onclick="mapFull()"></div><button id="map-close" class="act" onclick="mapFullClose()">닫기</button><p id="map-list" class="meta"></p><button class="act" onclick="loadMap()">위치 새로고침</button></div></section>
 <section id="tab-settings" class="hidden">
 <div class="card"><h3>설정</h3>
 <p><label style="display:inline-flex;align-items:center;gap:8px">새 글 알림 <span class="switch"><input type="checkbox" id="push-toggle" onchange="togglePush(this)"><span class="slider"></span></span></label></p>
@@ -332,6 +332,8 @@ async function loadLocMembers(){
  box.dataset.done="1";
 }
 async function initSettings(){applyTheme();initPushToggle();try{const row=await myLocationRow();const t=document.getElementById("loc-toggle");if(row&&row.sharing){t.checked=true;document.getElementById("loc-options").classList.remove("hidden");await loadLocMembers();if(locWatch===null)toggleLocation(t);}}catch(e){}}
+function mapFull(){const m=document.getElementById("map");if(m.classList.contains("full"))return;m.classList.add("full");document.getElementById("map-close").style.display="block";if(mapObj)setTimeout(()=>{mapObj.relayout();},150);}
+function mapFullClose(){document.getElementById("map").classList.remove("full");document.getElementById("map-close").style.display="none";if(mapObj)setTimeout(()=>mapObj.relayout(),150);}
 async function loadMap(){
  const list=document.getElementById("map-list");
  if(!window.kakao||!kakao.maps){document.getElementById("map-list").textContent="카카오지도를 불러오지 못했습니다.";return;}
