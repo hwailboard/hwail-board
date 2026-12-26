@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>화일 개인차 차주회 게시판</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="화일게시판"><meta name="theme-color" content="#1f4e79">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><style>
-body.dark{background:#15181c;color:#e8e8e8}body.dark .card{background:#22262c;color:#e8e8e8}body.dark nav button{background:#2c3138;color:#e8e8e8}body.dark nav button.on{background:#1f4e79;color:#fff}body.dark input,body.dark textarea,body.dark select{background:#1b1f24;color:#e8e8e8;border-color:#444}body.dark .meta{color:#aaa}body.dark header{background:#16324f}#map{height:420px;border-radius:10px;z-index:0}
+body.dark{background:#15181c;color:#e8e8e8}body.dark .card{background:#22262c;color:#e8e8e8}body.dark nav button{background:#2c3138;color:#e8e8e8}body.dark nav button.on{background:#1f4e79;color:#fff}body.dark input,body.dark textarea,body.dark select{background:#1b1f24;color:#e8e8e8;border-color:#444}body.dark .meta{color:#aaa}body.dark header{background:#16324f}#map{height:420px;border-radius:10px;z-index:0}.veh-label{background:#1f4e79;color:#fff;border:2px solid #fff;border-radius:14px;padding:2px 8px;font-size:13px;font-weight:700;white-space:nowrap;box-shadow:0 1px 4px #0006;text-align:center}
 body{font-family:-apple-system,'Malgun Gothic',sans-serif;margin:0;background:#f5f5f5;color:#222}
 header{background:#1f4e79;color:#fff;padding:16px}
 main{max-width:760px;margin:0 auto;padding:12px}
@@ -340,7 +340,7 @@ async function loadMap(){
  mapMarkers.forEach(m=>m.remove());mapMarkers=[];
  const r=await fetch(SUPABASE_URL+"/rest/v1/locations?select=*&sharing=eq.true",{headers:H()});const d=await r.json();
  const rows=Array.isArray(d)?d.filter(x=>x.lat&&x.lon):[];
- rows.forEach(x=>{const label=(x.vehicle?x.vehicle+"호 ":"")+(NAMES[x.vehicle]||"");const m=L.marker([x.lat,x.lon]).addTo(mapObj).bindPopup(label+"<br>"+fmt(x.updated_at));mapMarkers.push(m);});
+ rows.forEach(x=>{const label=(x.vehicle?x.vehicle+"호 ":"")+(NAMES[x.vehicle]||"");const icon=L.divIcon({className:"",html:`<div class="veh-label">${x.vehicle||""}</div>`,iconSize:[52,26],iconAnchor:[26,13]});const m=L.marker([x.lat,x.lon],{icon}).addTo(mapObj).bindPopup(label+"<br>"+fmt(x.updated_at));mapMarkers.push(m);});
  if(rows.length)mapObj.fitBounds(rows.map(x=>[x.lat,x.lon]),{padding:[30,30],maxZoom:12});
  list.textContent=rows.length?rows.map(x=>(x.vehicle||"")+"호 "+(NAMES[x.vehicle]||"")+" · "+fmt(x.updated_at)).join(" / "):"지금 위치를 공유 중인 회원이 없습니다.";
 }
