@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>화일 개인차 차주회 게시판</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="화일게시판"><meta name="theme-color" content="#1f4e79">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><style>
+<style>
 body.dark{background:#15181c;color:#e8e8e8}body.dark .card{background:#22262c;color:#e8e8e8}body.dark nav button{background:#2c3138;color:#e8e8e8}body.dark nav button.on{background:#1f4e79;color:#fff}body.dark input,body.dark textarea,body.dark select{background:#1b1f24;color:#e8e8e8;border-color:#444}body.dark .meta{color:#aaa}body.dark header{background:#16324f}#map{height:420px;border-radius:10px;z-index:0}.veh-label{background:#1f4e79;color:#fff;border:2px solid #fff;border-radius:14px;padding:2px 8px;font-size:13px;font-weight:700;white-space:nowrap;box-shadow:0 1px 4px #0006;text-align:center}
 body{font-family:-apple-system,'Malgun Gothic',sans-serif;margin:0;background:#f5f5f5;color:#222}
 header{background:#1f4e79;color:#fff;padding:16px}
@@ -223,7 +223,7 @@ nav button:active,button.act:active,nav button.pressed,button.act.pressed{transf
 <p class="meta" id="loc-status"></p>
 </div></section>
 </main>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=cc8b96112e18a79668e50abb85ff8d41&autoload=false"></script>
 <script>
 // 아래 두 값을 Supabase 프로젝트 값으로 바꾸세요
 const SUPABASE_URL = "https://ajcgprxycmgrwypknsoh.supabase.co";
@@ -335,13 +335,17 @@ async function initSettings(){applyTheme();initPushToggle();try{const row=await 
 async function loadMap(){
  const list=document.getElementById("map-list");
  if(!window.L){list.textContent="지도를 불러오지 못했습니다.";return;}
- if(!mapObj){mapObj=L.map("map").setView([37.68,127.89],8);L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(mapObj);}
- setTimeout(()=>mapObj.invalidateSize(),100);
- mapMarkers.forEach(m=>m.remove());mapMarkers=[];
+ if(!window.kakao||!kakao.maps){$("map-list").textContent="카카오지도를 불러오지 못했습니다.";return;}
+ await new Promise(r=>kakao.maps.load(r));
+ if(!mapObj){mapObj=new kakao.maps.Map($("map"),{center:new kakao.maps.LatLng(37.68,127.89),level:9});}
+ setTimeout(()=>mapObj.relayout(),100);
+ mapMarkers.forEach(m=>m.setMap(null));mapMarkers=[];
  const r=await fetch(SUPABASE_URL+"/rest/v1/locations?select=*&sharing=eq.true",{headers:H()});const d=await r.json();
  const rows=Array.isArray(d)?d.filter(x=>x.lat&&x.lon):[];
- rows.forEach(x=>{const label=(x.vehicle?x.vehicle+"호 ":"")+(NAMES[x.vehicle]||"");const icon=L.divIcon({className:"",html:`<div class="veh-label">${x.vehicle||""}</div>`,iconSize:[52,26],iconAnchor:[26,13]});const m=L.marker([x.lat,x.lon],{icon}).addTo(mapObj).bindPopup(label+"<br>"+fmt(x.updated_at));mapMarkers.push(m);});
- if(rows.length)mapObj.fitBounds(rows.map(x=>[x.lat,x.lon]),{padding:[30,30],maxZoom:12});
+ const bounds=new kakao.maps.LatLngBounds();
+ rows.forEach(x=>{const pos=new kakao.maps.LatLng(x.lat,x.lon);bounds.extend(pos);const m=new kakao.maps.CustomOverlay({position:pos,content:`<div class="veh-label">${x.vehicle||""}</div>`,yAnchor:0.5});m.setMap(mapObj);mapMarkers.push(m);});
+ if(rows.length===1){mapObj.setCenter(new kakao.maps.LatLng(rows[0].lat,rows[0].lon));mapObj.setLevel(6);}
+ else if(rows.length>1)mapObj.setBounds(bounds);
  list.textContent=rows.length?rows.map(x=>(x.vehicle||"")+"호 "+(NAMES[x.vehicle]||"")+" · "+fmt(x.updated_at)).join(" / "):"지금 위치를 공유 중인 회원이 없습니다.";
 }
 async function heartbeat(){try{let sid=sessionStorage.getItem("sb_sid");if(!sid){sid=Math.random().toString(36).slice(2)+Date.now();sessionStorage.setItem("sb_sid",sid);}await fetch(SUPABASE_URL+"/rest/v1/presence",{method:"POST",headers:{...HPUB(),"Prefer":"resolution=merge-duplicates"},body:JSON.stringify({session_id:sid,vehicle:myVehicle||null,last_seen_at:new Date().toISOString()})});if(token&&myId)await fetch(SUPABASE_URL+"/rest/v1/profiles?id=eq."+myId,{method:"PATCH",headers:H(),body:JSON.stringify({last_seen_at:new Date().toISOString()})});const el=document.getElementById("online-count");if(el&&token){const since=new Date(Date.now()-120000).toISOString();const r=await fetch(SUPABASE_URL+"/rest/v1/presence?select=vehicle&last_seen_at=gte."+since,{headers:H()});const d=await r.json();if(Array.isArray(d)){const anon=d.filter(x=>!x.vehicle).length;const mem=d.filter(x=>x.vehicle).length;el.textContent="접속 중: 회원 "+mem+"명 / 로그인 안 한 방문자 "+anon+"명";}}}catch(e){}}
