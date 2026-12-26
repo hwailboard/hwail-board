@@ -16,7 +16,7 @@ nav button.on{background:#1f4e79;color:#fff}
 input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border:1px solid #ccc;border-radius:8px;font-size:16px}
 button.act{background:#1f4e79;color:#fff;border:0;padding:8px 12px;border-radius:8px;font-size:14px;margin:2px}
 nav button,button.act{transition:transform .08s,opacity .08s;-webkit-tap-highlight-color:transparent}
-nav button:active,button.act:active{transform:scale(.92);opacity:.55}
+nav button:active,button.act:active,nav button.pressed,button.act.pressed{transform:scale(.92);opacity:.55}
 .hidden{display:none}
 #member-list,#pending-list{font-size:13px;line-height:1.5}
 #member-list button.act,#pending-list button.act{font-size:12px;padding:5px 8px}
@@ -225,6 +225,7 @@ function showTab(name){
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 function haptic(){try{if(navigator.vibrate)navigator.vibrate(12);}catch(e){}try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;window._clickCtx=window._clickCtx||new AC();const ctx=window._clickCtx;if(ctx.state==="suspended")ctx.resume();const o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";o.frequency.value=1800;g.gain.setValueAtTime(.06,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.05);o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+.06);}catch(e){}}
 document.addEventListener("click",e=>{if(e.target.closest("nav button,button.act"))haptic();});
+document.addEventListener("pointerdown",e=>{const b=e.target.closest("nav button,button.act");if(!b)return;b.classList.add("pressed");setTimeout(()=>b.classList.remove("pressed"),220);});
 let noticesCache=[], editingId=null;
 
 function acctBtn(body){
