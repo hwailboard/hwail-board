@@ -334,7 +334,7 @@ async function loadLocMembers(){
  const box=document.getElementById("loc-members"); if(box.dataset.done)return;
  const row=await myLocationRow(); const shared=new Set(row?row.shared_with||[]:[]);
  const mode=row?row.mode:"all"; document.querySelectorAll('input[name="loc-mode"]').forEach(r=>r.checked=r.value===mode);
- let vehicles=[];try{const r=await fetch(SUPABASE_URL+"/rest/v1/approved_members?select=vehicle",{headers:H()});const d=await r.json();if(Array.isArray(d))vehicles=d.map(x=>x.vehicle);}catch(e){}
+ let vehicles=[];try{const r=await fetch(SUPABASE_URL+"/rest/v1/rpc/approved_member_vehicles",{method:"POST",headers:H(),body:"{}"});const d=await r.json();if(Array.isArray(d))vehicles=d.map(x=>x.vehicle);}catch(e){}
  box.innerHTML=vehicles.filter(v=>v&&v!==myVehicle&&NAMES[v]).sort().map(v=>`<label style="display:block;padding:4px 0"><input type="checkbox" class="loc-member" value="${v}" style="width:auto" ${shared.has(v)?"checked":""} onchange="saveLocOptions()"> ${v}호 ${NAMES[v]}</label>`).join("")||'<p class="meta">가입된 회원이 없습니다.</p>';
  box.style.display=mode==="selected"?"block":"none";
  box.dataset.done="1";
