@@ -35,15 +35,15 @@ button.act{background:#1f4e79;color:#fff;border:0;padding:8px 12px;border-radius
 <button data-tab="smart">스마트상차</button>
 <button data-tab="traffic">교통정보</button>
 <button data-tab="fuel">최저가주유소</button>
-<button data-tab="admin">관리자 <span id="admin-badge"></span></button>
+<button data-tab="admin" id="nav-admin" class="hidden">관리자 <span id="admin-badge"></span></button>
 </nav>
 
 <section id="tab-home">
 <div class="card" id="install-card"><button class="act" style="width:100%" onclick="installApp()">홈 화면에 추가</button></div>
 <div class="card" id="login-card">
 <h3>회원 로그인 · 가입</h3>
-<p class="meta">글쓰기는 승인된 회원만 가능합니다. 아이디는 차량번호입니다.</p>
-<input id="m-vehicle" placeholder="차량번호 (예: 5476)">
+<p class="meta">글쓰기는 승인된 회원만 가능합니다. 회원은 차량번호, 관리자는 이메일로 로그인합니다.</p>
+<input id="m-vehicle" placeholder="아이디 (차량번호 또는 관리자 이메일)">
 <input id="m-pass" type="password" placeholder="비밀번호 (6자 이상)">
 <button class="act" onclick="memberLogin()">로그인</button>
 <button class="act" onclick="memberSignup()">회원가입 신청</button>
@@ -170,12 +170,6 @@ button.act{background:#1f4e79;color:#fff;border:0;padding:8px 12px;border-radius
 <p class="meta">가격은 오피넷 신고 기준이며 실제 가격과 다를 수 있습니다.</p>
 </div></section>
 <section id="tab-admin" class="hidden">
-<div class="card" id="login-box">
-<h3>관리자 로그인</h3>
-<input id="a-email" type="email" placeholder="이메일">
-<input id="a-pass" type="password" placeholder="비밀번호">
-<button class="act" onclick="login()">로그인</button>
-</div>
 <div id="admin-box" class="hidden"><div class="card"><p id="online-count" class="meta">접속 중 불러오는 중...</p></div>
 <div class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
 <button class="act" onclick="toggleSub('sub-data')">관리자 자료</button>
@@ -282,10 +276,10 @@ function setSession(d,email){ token=d.access_token; myEmail=email; myId=d.user?d
 async function myProfile(){ if(!myId) return null; const r=await fetch(SUPABASE_URL+"/rest/v1/profiles?select=*&id=eq."+myId,{headers:H()}); const d=await r.json(); return Array.isArray(d)&&d[0]?d[0]:null; }
 const NAMES={"2208":"함충인","2209":"김경래","2213":"이상규","2214":"정지봉","2217":"최성문","2219":"유기형","2221":"손영기","2224":"공명석","2226":"선상수","2228":"이승현","2229":"주태형","2232":"정의재","2233":"박한민","2239":"정석진","2245":"남윤길","2247":"배진우","2248":"최재혁","2254":"박영덕","5469":"김동인","5476":"최태수","5488":"김무남","5523":"최화동","6645":"장명규","6664":"이윤복","9578":"김유희","9787":"이경후"};
 function toggleSub(id){document.getElementById(id).classList.toggle("hidden");}
-async function refreshStatus(){ const el=document.getElementById("m-status"); const hs=document.getElementById("login-state"); const set=t=>{if(el)el.textContent=t; if(hs)hs.textContent=t;}; if(!token){set("로그인 안 됨");document.getElementById("login-card").classList.remove("hidden");document.getElementById("welcome-card").classList.add("hidden");return;} const pr0=await myProfile(); myIsAdmin=!!(pr0&&pr0.is_admin); if(pr0&&pr0.vehicle)myVehicle=pr0.vehicle; const ib0=document.getElementById("invoice-menu-btn"); if(ib0)ib0.textContent=(myVehicle?myVehicle+"호 ":"")+"송장정리"; if((myEmail===ADMIN_EMAIL||myIsAdmin)){set("관리자로 로그인 중");document.getElementById("login-card").classList.add("hidden");document.getElementById("welcome-card").classList.remove("hidden");document.getElementById("welcome-text").textContent="관리자님 수고하십니다."; showAdmin(); loadNotices(); adminBadge(); return;} const pr=await myProfile(); if(pr){myVehicle=pr.vehicle; const ib=document.getElementById("invoice-menu-btn"); if(ib)ib.textContent=myVehicle+"호 송장정리";document.getElementById("login-card").classList.add("hidden");const wc=document.getElementById("welcome-card");wc.classList.remove("hidden");document.getElementById("welcome-text").textContent=(NAMES[pr.vehicle]?NAMES[pr.vehicle]+" 회원님 환영합니다.":pr.vehicle+"호 회원님 환영합니다.")+(pr.approved?"":" (승인 대기 중)");localStorage.setItem("sb_vehicle",myVehicle);set(pr.vehicle+"호 회원으로 로그인 중"+(pr.approved?" (승인됨)":" (승인 대기 중)"));} else set("로그인 중"); }
+async function refreshStatus(){ const el=document.getElementById("m-status"); const hs=document.getElementById("login-state"); const set=t=>{if(el)el.textContent=t; if(hs)hs.textContent=t;}; const navAdmin=document.getElementById("nav-admin"); if(!token){if(navAdmin)navAdmin.classList.add("hidden");set("로그인 안 됨");document.getElementById("login-card").classList.remove("hidden");document.getElementById("welcome-card").classList.add("hidden");return;} const pr0=await myProfile(); myIsAdmin=!!(pr0&&pr0.is_admin); if(pr0&&pr0.vehicle)myVehicle=pr0.vehicle; const ib0=document.getElementById("invoice-menu-btn"); if(ib0)ib0.textContent=(myVehicle?myVehicle+"호 ":"")+"송장정리"; if((myEmail===ADMIN_EMAIL||myIsAdmin)){if(navAdmin)navAdmin.classList.remove("hidden");set("관리자로 로그인 중");document.getElementById("login-card").classList.add("hidden");document.getElementById("welcome-card").classList.remove("hidden");document.getElementById("welcome-text").textContent="관리자님 수고하십니다."; showAdmin(); loadNotices(); adminBadge(); return;} if(navAdmin)navAdmin.classList.add("hidden"); const pr=await myProfile(); if(pr){myVehicle=pr.vehicle; const ib=document.getElementById("invoice-menu-btn"); if(ib)ib.textContent=myVehicle+"호 송장정리";document.getElementById("login-card").classList.add("hidden");const wc=document.getElementById("welcome-card");wc.classList.remove("hidden");document.getElementById("welcome-text").textContent=(NAMES[pr.vehicle]?NAMES[pr.vehicle]+" 회원님 환영합니다.":pr.vehicle+"호 회원님 환영합니다.")+(pr.approved?"":" (승인 대기 중)");localStorage.setItem("sb_vehicle",myVehicle);set(pr.vehicle+"호 회원으로 로그인 중"+(pr.approved?" (승인됨)":" (승인 대기 중)"));} else set("로그인 중"); }
 async function memberSignup(){
   const v=document.getElementById("m-vehicle").value.trim(), pw=document.getElementById("m-pass").value;
-  if(!v||!pw) return alert("차량번호와 비밀번호를 적어주세요.");
+  if(!v||!pw||v.includes("@")) return alert("회원가입은 차량번호와 비밀번호를 적어주세요.");
   const email=v+"@hwail.board";
   const r=await fetch(SUPABASE_URL+"/auth/v1/signup",{method:"POST",headers:HPUB(),body:JSON.stringify({email,password:pw})});
   const d=await r.json(); if(!r.ok) return alert("가입 신청 실패: "+(d.msg||d.message||d.error_description||"비밀번호는 6자 이상으로 해주세요."));
@@ -294,10 +288,10 @@ async function memberSignup(){
 }
 async function memberLogin(){
   const v=document.getElementById("m-vehicle").value.trim(), pw=document.getElementById("m-pass").value;
-  if(!v||!pw) return alert("차량번호와 비밀번호를 적어주세요.");
-  const email=v+"@hwail.board";
+  if(!v||!pw) return alert("아이디와 비밀번호를 적어주세요.");
+  const email=v.includes("@")?v:v+"@hwail.board";
   const r=await fetch(SUPABASE_URL+"/auth/v1/token?grant_type=password",{method:"POST",headers:HPUB(),body:JSON.stringify({email,password:pw})});
-  const d=await r.json(); if(!r.ok) return alert("로그인 실패: 차량번호와 비밀번호를 확인하세요.");
+  const d=await r.json(); if(!r.ok) return alert("로그인 실패: 아이디와 비밀번호를 확인하세요.");
   setSession(d,email); alert("로그인됐습니다."); refreshStatus(); loadNotices();
 }
 async function loadMine(){
@@ -329,8 +323,7 @@ async function toggleAdmin(id,on){ const r=await fetch(SUPABASE_URL+"/rest/v1/pr
 async function adminBadge(){ if(!token||!(myEmail===ADMIN_EMAIL||myIsAdmin))return; const [a,b]=await Promise.all([fetch(SUPABASE_URL+"/rest/v1/profiles?select=id&approved=eq.false",{headers:H()}).then(r=>r.json()).catch(()=>[]),fetch(SUPABASE_URL+"/rest/v1/complaints?select=id&reply=is.null",{headers:H()}).then(r=>r.json()).catch(()=>[])]); let n=(Array.isArray(a)?a.length:0)+(Array.isArray(b)?b.length:0); const el=document.getElementById("admin-badge"); if(el)el.textContent=n?("("+n+")"):""; }
 async function showAdmin(){ adminBadge();
   if(!token||!(myEmail===ADMIN_EMAIL||myIsAdmin)) return;
-  document.getElementById("login-box").classList.add("hidden");
-  document.getElementById("admin-box").classList.remove("hidden");
+    document.getElementById("admin-box").classList.remove("hidden");
   loadNotices();
   const mr=await fetch(SUPABASE_URL+"/rest/v1/profiles?select=*&order=created_at.desc",{headers:H()});
   const md=await mr.json();
