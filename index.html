@@ -511,13 +511,39 @@ function invoiceTableHtml(){
   const rows=lines.map(l=>"<tr><td>"+esc(l.ship_date||"")+"</td><td>"+esc(l.category||"")+"</td><td>"+esc(l.from_place||"")+"</td><td>"+esc(l.to_place||"")+"</td><td>"+esc(l.item_name||"")+"</td><td style='text-align:right'>"+(l.quantity==null?"":Number(l.quantity).toLocaleString())+"</td></tr>").join("");
   return "<table><thead><tr><th>출하일자</th><th>구분</th><th>상차지</th><th>하차지</th><th>품목명</th><th>운송량</th></tr></thead><tbody>"+rows+"</tbody></table>";
 }
-function printInvoices(){
-  if(!window.currentInvoiceLines||!window.currentInvoiceLines.length) return alert("인쇄할 정리 기록이 없습니다.");
+function loadScript(src){return new Promise((res,rej)=>{const sc=document.createElement("script");sc.src=src;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);});}
+async function printInvoices(){
+  const lines=window.currentInvoiceLines||[];
+  if(!lines.length) return alert("PDF로 만들 정리 기록이 없습니다.");
   const title=(myVehicle?myVehicle+"호 ":"")+"송장정리 "+(window.currentInvoiceMonth||"");
-  const html="<!DOCTYPE html><html lang='ko'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>"+esc(title)+"</title><style>body{font-family:-apple-system,sans-serif;margin:20px;color:#111}h2{margin:0 0 6px}.meta{color:#666;margin-bottom:14px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px solid #ddd;padding:7px 5px;text-align:left;vertical-align:top}th{background:#eef4fa;white-space:nowrap}button{font-size:16px;padding:12px 18px;border:0;border-radius:8px;background:#1f4e79;color:#fff;margin-bottom:14px}@media print{button,.meta{display:none}body{margin:10px}}</style></head><body><h2>"+esc(title)+"</h2><p class='meta'>아래 버튼을 누르거나 공유 메뉴에서 인쇄·PDF 저장을 선택하세요.</p><button onclick='window.print()'>인쇄·PDF 저장</button>"+invoiceTableHtml()+"</body></html>";
-  const url=URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"}));
-  const w=window.open(url,"_blank");
-  if(!w) alert("새 창이 막혔습니다. 브라우저에서 팝업을 허용해 주세요.");
+  const box=document.createElement("div");
+  box.style.cssText="position:fixed;left:-10000px;top:0;width:1100px;background:#fff;color:#111;padding:36px;font-family:-apple-system,sans-serif";
+  box.innerHTML="<h2 style='margin:0 0 18px;font-size:28px'>"+esc(title)+"</h2>"+invoiceTableHtml().replace("<table>","<table style='width:100%;border-collapse:collapse;font-size:17px'>").replaceAll("<th>","<th style='background:#eef4fa;border-bottom:1px solid #ccc;padding:9px 7px;text-align:left;white-space:nowrap'>").replaceAll("<td>","<td style='border-bottom:1px solid #ddd;padding:9px 7px;text-align:left;vertical-align:top'>");
+  document.body.appendChild(box);
+  try{
+    if(!window.html2canvas) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
+    if(!window.jspdf) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+    const canvas=await html2canvas(box,{scale:2,backgroundColor:"#ffffff"});
+    const pdf=new jspdf.jsPDF({orientation:"landscape",unit:"mm",format:"a4"});
+    const pageW=297,pageH=210,margin=10,imgW=pageW-margin*2;
+    const imgH=canvas.height*imgW/canvas.width;
+    const img=canvas.toDataURL("image/jpeg",0.92);
+    let y=margin,remain=imgH;
+    pdf.addImage(img,"JPEG",margin,y,imgW,imgH);
+    remain-=pageH-margin*2;
+    while(remain>0){pdf.addPage();y=margin-(imgH-remain);pdf.addImage(img,"JPEG",margin,y,imgW,imgH);remain-=pageH-margin*2;}
+    const blob=pdf.output("blob");
+    const file=new File([blob],title+".pdf",{type:"application/pdf"});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      await navigator.share({files:[file],title:title});
+    }else{
+      const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=title+".pdf";document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    }
+  }catch(e){
+    if(e&&e.name==="AbortError") return;
+    alert("PDF를 만들지 못했습니다. 다시 눌러 주세요.");
+  }finally{box.remove();}
 }
 function downloadInvoiceExcel(){
   const lines=window.currentInvoiceLines||[];
