@@ -568,18 +568,19 @@ function makeInvoicePdfBlob(title,lines){
   push("trailer\n<< /Size "+count+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF");
   return new Blob(parts,{type:"application/pdf"});
 }
-async function printInvoices(){
+function printInvoices(){
   const lines=window.currentInvoiceLines||[];
   if(!lines.length) return alert("PDF로 만들 정리 기록이 없습니다.");
   const title=(myVehicle?myVehicle+"호 ":"")+"송장정리 "+(window.currentInvoiceMonth||"");
   try{
     const blob=makeInvoicePdfBlob(title,lines);
-    const file=new File([blob],title+".pdf",{type:"application/pdf"});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){
-      try{await navigator.share({files:[file],title:title});return;}catch(e){if(e&&e.name==="AbortError")return;}
-    }
-    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=title+".pdf";document.body.appendChild(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    const url=URL.createObjectURL(blob);
+    const old=document.getElementById("invoice-pdf-view");if(old)old.remove();
+    const view=document.createElement("div");
+    view.id="invoice-pdf-view";
+    view.style.cssText="position:fixed;inset:0;background:#fff;z-index:9999;display:flex;flex-direction:column";
+    view.innerHTML="<div style='display:flex;gap:8px;align-items:center;padding:12px;background:#1f4e79;color:#fff'><b style='flex:1'>"+esc(title)+"</b><a href='"+url+"' download='"+esc(title)+".pdf' style='color:#fff;background:#2e7d32;padding:10px 14px;border-radius:8px;text-decoration:none;font-weight:bold'>PDF 내려받기</a><button onclick='document.getElementById(\"invoice-pdf-view\").remove()' style='padding:10px 14px;border:0;border-radius:8px;font-weight:bold'>닫기</button></div><iframe src='"+url+"' style='flex:1;width:100%;border:0'></iframe>";
+    document.body.appendChild(view);
   }catch(e){alert("PDF를 만들지 못했습니다. 다시 눌러 주세요.");}
 }
 function downloadInvoiceExcel(){
