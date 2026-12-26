@@ -209,7 +209,7 @@ nav button:active,button.act:active,nav button.pressed,button.act.pressed{transf
 <button class="act" onclick="logout()">로그아웃</button>
 </div>
 </section>
-<section id="tab-map" class="hidden"><div class="card"><h3>위치 지도</h3><p class="meta">위치공유를 켠 회원만 표시됩니다. 게시판을 열어 둔 동안 위치가 갱신됩니다.</p><div id="map"></div><p id="map-list" class="meta"></p><button class="act" onclick="loadMap()">새로고침</button></div></section>
+<section id="tab-map" class="hidden"><div class="card"><h3>위치 지도</h3><p class="meta">위치공유를 켠 회원만 표시됩니다. 게시판을 열어 둔 동안 위치가 갱신됩니다.</p><div id="map"></div><p id="map-list" class="meta"></p><button class="act" onclick="loadMap()">위치 새로고침</button></div></section>
 <section id="tab-settings" class="hidden">
 <div class="card"><h3>설정</h3>
 <p><label style="display:inline-flex;align-items:center;gap:8px">새 글 알림 <span class="switch"><input type="checkbox" id="push-toggle" onchange="togglePush(this)"><span class="slider"></span></span></label></p>
@@ -313,7 +313,7 @@ async function toggleLocation(el){
    opt.classList.remove("hidden"); await loadLocMembers();
    if(!navigator.geolocation){alert("이 기기에서는 위치를 확인할 수 없습니다.");el.checked=false;return;}
    try{await upsertLocation(Object.assign({sharing:true},locOptions()));}catch(e){alert("위치공유를 켜지 못했습니다.");el.checked=false;return;}
-   const send=pos=>{upsertLocation({sharing:true,lat:pos.coords.latitude,lon:pos.coords.longitude}).then(()=>{document.getElementById("loc-status").textContent="위치를 공유 중입니다. "+new Date().toLocaleTimeString("ko-KR");}).catch(()=>{});};
+   let lastSent=0;const send=pos=>{const now=Date.now();if(now-lastSent<10000)return;lastSent=now;upsertLocation({sharing:true,lat:pos.coords.latitude,lon:pos.coords.longitude}).then(()=>{document.getElementById("loc-status").textContent="위치를 공유 중입니다. "+new Date().toLocaleTimeString("ko-KR");}).catch(()=>{});};
    navigator.geolocation.getCurrentPosition(send,e=>{alert("위치 권한을 허용해 주세요.");el.checked=false;toggleLocation(el);},{enableHighAccuracy:true,timeout:10000});
    if(locWatch!==null)navigator.geolocation.clearWatch(locWatch);
    locWatch=navigator.geolocation.watchPosition(send,()=>{},{enableHighAccuracy:false,maximumAge:30000});
