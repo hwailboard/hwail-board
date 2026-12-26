@@ -219,8 +219,8 @@ nav button:active,button.act:active,nav button.pressed,button.act.pressed{transf
 <p><label style="display:flex;align-items:center;justify-content:space-between">야간모드 <span class="meta" style="margin-left:auto;margin-right:10px">끄면 주간모드</span><span class="switch"><input type="checkbox" id="theme-toggle" onchange="toggleTheme(this)"><span class="slider"></span></span></label></p>
 <p><label style="display:flex;align-items:center;justify-content:space-between">위치공유 <span class="switch"><input type="checkbox" id="loc-toggle" onchange="toggleLocation(this)"><span class="slider"></span></span></label></p>
 <div id="loc-options" class="hidden">
-<p><label><input type="radio" name="loc-mode" value="all" style="width:auto" onchange="saveLocOptions()"> 전체공개 (승인 회원 모두)</label><br>
-<label><input type="radio" name="loc-mode" value="selected" style="width:auto" onchange="saveLocOptions()"> 특정 회원만</label></p>
+<p><label><input type="radio" name="loc-mode" value="all" style="width:auto" onchange="locModeChanged()"> 전체공개 (승인 회원 모두)</label><br>
+<label><input type="radio" name="loc-mode" value="selected" style="width:auto" onchange="locModeChanged()"> 특정 회원만</label></p>
 <div id="loc-members"></div>
 </div>
 <p class="meta" id="loc-status"></p>
@@ -311,6 +311,7 @@ let locWatch=null,mapObj=null,mapMarkers=[];
 async function myLocationRow(){const r=await fetch(SUPABASE_URL+"/rest/v1/locations?select=*&user_id=eq."+myId,{headers:H()});const d=await r.json();return Array.isArray(d)&&d[0]?d[0]:null;}
 async function upsertLocation(patch){const row=Object.assign({user_id:myId,vehicle:myVehicle||null,updated_at:new Date().toISOString()},patch);const r=await fetch(SUPABASE_URL+"/rest/v1/locations?on_conflict=user_id",{method:"POST",headers:{...H(),"Prefer":"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(row)});if(!r.ok)throw new Error(await r.text());}
 function locOptions(){const mode=document.querySelector('input[name="loc-mode"]:checked')?.value||"all";const shared=[...document.querySelectorAll(".loc-member:checked")].map(x=>x.value);return{mode,shared_with:shared};}
+function locModeChanged(){const m=document.querySelector('input[name="loc-mode"]:checked')?.value;document.getElementById("loc-members").style.display=m==="selected"?"block":"none";saveLocOptions();}
 async function saveLocOptions(){const m=document.querySelector('input[name="loc-mode"]:checked')?.value;document.getElementById("loc-members").style.display=m==="selected"?"block":"none";try{await upsertLocation(locOptions());document.getElementById("loc-status").textContent="위치공유 범위를 저장했습니다.";}catch(e){alert("저장하지 못했습니다.");}}
 async function toggleLocation(el){
  const opt=document.getElementById("loc-options");
