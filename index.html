@@ -114,7 +114,7 @@ button.act{background:#1f4e79;color:#fff;border:0;padding:8px 12px;border-radius
 <section id="tab-personal" class="hidden">
 <div class="card" id="inv-upload-card"><h3>송장 사진 올리기</h3>
 <p>송장 사진을 올리면 평일 밤 10시에 AI가 확인해 출하일자·구분·상차지·하차지·품목명·운송량 형식으로 정리합니다. 주말·공휴일에 올린 송장은 다음 일하는 날 밤 10시에 한꺼번에 정리합니다. 월별로 모아 보여주니 사무실 지급명세서와 대조할 수 있습니다.</p>
-<p class="meta">본인만 확인 가능합니다. 천안캔공장·파레트 송장도 그대로 올리세요. 판정이 어려운 송장은 확인 필요로 표시되니 직접 확인해 주세요.</p>
+<p class="meta">본인만 확인 가능합니다. 천안캔공장·파레트 송장도 그대로 올리세요. 판정이 어려운 송장은 확인 필요로 표시되니 직접 확인해 주세요. 정리된 송장 사진은 2달이 지나면 삭제하고 기록만 남깁니다.</p>
 <input id="inv-files" type="file" multiple>
 <button class="act" onclick="uploadInvoices()">송장 올리기</button>
 <p class="meta" id="inv-upload-state"></p></div>
@@ -130,7 +130,7 @@ button.act{background:#1f4e79;color:#fff;border:0;padding:8px 12px;border-radius
 <select id="inv-proc-status"><option value="processed">정리 완료</option><option value="needs_review">확인 필요</option><option value="pending">정리 대기</option><option value="failed">정리 실패</option></select>
 <input id="inv-proc-note" placeholder="메모 (확인 필요 사유 등)">
 <textarea id="inv-proc-json" rows="8" placeholder='[{"ship_date":"2026-12-24","drive_date":"2026-12-24","category":"제품","from_place":"강원공장 생산","to_place":"성남 물류","item_name":"테라)유흥생20L","quantity":360,"unit":"KEG","pallet_count":10,"invoice_no":"202612-102669"}]'></textarea>
-<button class="act" onclick="saveInvoiceProcessing()">정리 저장</button></div>
+<button class="act" onclick="saveInvoiceProcessing()">정리 저장</button> <button class="act" style="background:#666" onclick="cleanupOldInvoicePhotos()">2달 지난 사진 삭제</button></div>
 </section>
 
 <section id="tab-daegu" class="hidden">
@@ -495,11 +495,29 @@ async function loadInvoices(){
     linesEl.innerHTML=lines.length?'<div class="inv-wrap"><table class="inv-table"><thead><tr>'+(isFinalAdmin()?"<th>차량</th>":"")+'<th>출하일자</th><th>구분</th><th>상차지</th><th>하차지</th><th>품목명</th><th>운송량</th></tr></thead><tbody>'+
       lines.map(l=>"<tr>"+(isFinalAdmin()?"<td>"+esc(l.vehicle)+"호</td>":"")+"<td>"+esc(l.ship_date||"")+(l.drive_date&&l.drive_date!==l.ship_date?"<br><span class=\"meta\">운행 "+esc(l.drive_date)+"</span>":"")+"</td><td>"+esc(l.category||"")+"</td><td>"+esc(l.from_place||"")+"</td><td>"+esc(l.to_place||"")+"</td><td>"+esc(l.item_name||"")+"</td><td>"+(l.quantity==null?"":Number(l.quantity).toLocaleString())+"</td></tr>").join("")+
       "</tbody></table></div>":"<p class=\"meta\">이 달에 정리된 기록이 없습니다.</p>";
-    uploadsEl.innerHTML=shownUploads.length?shownUploads.map(u=>`<p style="border-top:1px solid #eee;padding:8px 0"><b>#${u.id}</b> ${isFinalAdmin()?esc(u.vehicle)+"호 · ":""}${fmt(u.uploaded_at)} · ${INV_STATUS[u.status]||esc(u.status)}${u.note?"<br><span class=\"meta\">"+esc(u.note)+"</span>":""}<br><button class="act" onclick="viewInvoice('${esc(u.storage_path)}')">사진 보기</button> <button class="act" style="background:#a33" onclick="deleteInvoice(${u.id},'${esc(u.storage_path)}')">삭제</button></p>`).join(""):"<p class=\"meta\">올린 송장이 없습니다.</p>";
+    uploadsEl.innerHTML=shownUploads.length?shownUploads.map(u=>`<p style="border-top:1px solid #eee;padding:8px 0"><b>#${u.id}</b> ${isFinalAdmin()?esc(u.vehicle)+"호 · ":""}${fmt(u.uploaded_at)} · ${INV_STATUS[u.status]||esc(u.status)}${u.note?"<br><span class=\"meta\">"+esc(u.note)+"</span>":""}<br>${String(u.storage_path||"").startsWith("deleted/")?'<span class="meta">사진은 삭제되고 기록만 남아 있습니다.</span>':`<button class="act" onclick="viewInvoice('${esc(u.storage_path)}')">사진 보기</button>`} <button class="act" style="background:#a33" onclick="deleteInvoice(${u.id},'${esc(u.storage_path)}')">삭제</button></p>`).join(""):"<p class=\"meta\">올린 송장이 없습니다.</p>";
   }catch(e){
     linesEl.innerHTML="불러오지 못했습니다. 새로고침해 주세요.";
     uploadsEl.innerHTML="";
   }
+}
+
+async function cleanupOldInvoicePhotos(){
+  if(!isFinalAdmin()) return alert("최종관리자만 삭제할 수 있습니다.");
+  const cutoff=new Date(); cutoff.setMonth(cutoff.getMonth()-2);
+  const r=await fetchT(SUPABASE_URL+"/rest/v1/invoice_uploads?select=*&status=eq.processed&uploaded_at=lt."+cutoff.toISOString()+"&limit=1000",{headers:H()});
+  const rows=await r.json();
+  if(!Array.isArray(rows)) return alert("삭제 대상을 불러오지 못했습니다.");
+  const targets=rows.filter(u=>u.storage_path&&!String(u.storage_path).startsWith("deleted/"));
+  let done=0;
+  for(const u of targets){
+    const dr=await fetch(SUPABASE_URL+"/storage/v1/object/invoice-files/"+u.storage_path,{method:"DELETE",headers:H()});
+    if(!dr.ok) continue;
+    const pr=await fetch(SUPABASE_URL+"/rest/v1/invoice_uploads?id=eq."+u.id,{method:"PATCH",headers:{...H(),"Prefer":"return=minimal"},body:JSON.stringify({storage_path:"deleted/"+u.id,note:"사진은 삭제되고 기록만 남아 있습니다."})});
+    if(pr.ok) done++;
+  }
+  alert("2달 지난 송장 사진 "+done+"장을 삭제했습니다. 정리 기록은 남아 있습니다.");
+  loadInvoices();
 }
 async function saveInvoiceProcessing(){
   if(!isFinalAdmin()) return alert("최종관리자만 정리할 수 있습니다.");
