@@ -43,8 +43,8 @@ button.act{background:#1f4e79;color:#fff;border:0;padding:8px 12px;border-radius
 <div class="card" id="login-card">
 <h3>회원 로그인 · 가입</h3>
 <p class="meta">글쓰기는 승인된 회원만 가능합니다. 아이디는 개인차 차량번호입니다.</p>
-<input id="m-vehicle" placeholder="아이디">
-<input id="m-pass" type="password" placeholder="비밀번호 (6자 이상)">
+<input id="m-vehicle" placeholder="아이디" autocomplete="username">
+<input id="m-pass" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="current-password">
 <button class="act" onclick="memberLogin()">로그인</button>
 <button class="act" onclick="memberSignup()">회원가입 신청</button>
 <button class="act" style="background:#888" onclick="logout()">로그아웃</button>
@@ -203,7 +203,7 @@ const SUPABASE_URL = "https://ajcgprxycmgrwypknsoh.supabase.co";
 const SUPABASE_KEY = "sb_publishable_A2I-IxIQss2ZXngz1ib3Ag_mDiafO6D";
 const ADMIN_EMAIL="hwail.board@gmail.com";
 let token = localStorage.getItem("sb_token") || "";
-try{ const exp=JSON.parse(atob(token.split(".")[1])).exp; if(exp*1000<Date.now()){token="";["sb_token","sb_email","sb_uid","sb_vehicle"].forEach(k=>localStorage.removeItem(k));} }catch(e){ if(token){token="";localStorage.removeItem("sb_token");} }
+let tokenExpired=false; try{ const exp=JSON.parse(atob(token.split(".")[1])).exp; if(exp*1000<Date.now()){tokenExpired=true;} }catch(e){ if(token){token="";localStorage.removeItem("sb_token");} }
 async function fetchT(url,opt){ const c=new AbortController(); const t=setTimeout(()=>c.abort(),8000); try{ return await fetch(url,{...opt,signal:c.signal}); } finally{ clearTimeout(t); } }
 const HPUB = () => ({"apikey":SUPABASE_KEY,"Authorization":"Bearer "+SUPABASE_KEY,"Content-Type":"application/json"});
 const H = () => ({"apikey":SUPABASE_KEY,"Authorization":"Bearer "+(token||SUPABASE_KEY),"Content-Type":"application/json"});
@@ -277,7 +277,7 @@ async function loadComplaints(){
   document.getElementById("complaints").innerHTML = d.length ? d.map(c=>`<div class="card"><h3>${esc(c.title)}</h3><p class="meta">${c.vehicle?esc(c.vehicle)+"호 · ":"익명 · "}${fmt(c.created_at)}</p><p>${esc(c.body).replace(/\n/g,"<br>")}</p>${media(c.attachment_url)}${c.reply?`<div style="background:#eef4fa;border-radius:8px;padding:12px"><b>임원 답변</b> <span class="meta">${c.replied_at?fmt(c.replied_at):""}</span><p>${esc(c.reply).replace(/\n/g,"<br>")}</p></div>`:""}</div>`).join("") : '<div class="card">아직 공개 글이 없습니다.</div>';
 }
 let myIsAdmin=false; let myEmail=localStorage.getItem("sb_email")||"", myId=localStorage.getItem("sb_uid")||"", myVehicle=localStorage.getItem("sb_vehicle")||"";
-function setSession(d,email){ token=d.access_token; myEmail=email; myId=d.user?d.user.id:""; localStorage.setItem("sb_token",token); localStorage.setItem("sb_email",email); localStorage.setItem("sb_uid",myId); }
+function setSession(d,email){ token=d.access_token; myEmail=email; myId=d.user?d.user.id:""; localStorage.setItem("sb_token",token); localStorage.setItem("sb_email",email); localStorage.setItem("sb_uid",myId); if(d.refresh_token)localStorage.setItem("sb_refresh",d.refresh_token); tokenExpired=false; }
 async function myProfile(){ if(!myId) return null; const r=await fetch(SUPABASE_URL+"/rest/v1/profiles?select=*&id=eq."+myId,{headers:H()}); const d=await r.json(); return Array.isArray(d)&&d[0]?d[0]:null; }
 const PERSONAL_VEHICLES=["2208", "2209", "2213", "2214", "2217", "2219", "2221", "2224", "2226", "2228", "2229", "2232", "2233", "2239", "2245", "2247", "2248", "2254", "5469", "5476", "5488", "5523", "6645", "6664", "9578", "9787"];
 const NAMES={"2208":"함충인","2209":"김경래","2213":"이상규","2214":"정지봉","2217":"최성문","2219":"유기형","2221":"손영기","2224":"공명석","2226":"선상수","2228":"이승현","2229":"주태형","2232":"정의재","2233":"박한민","2239":"정석진","2245":"남윤길","2247":"배진우","2248":"최재혁","2254":"박영덕","5469":"김동인","5476":"최태수","5488":"김무남","5523":"최화동","6645":"장명규","6664":"이윤복","9578":"김유희","9787":"이경후"};
@@ -339,7 +339,18 @@ async function login(){
   const d=await r.json(); if(!r.ok) return alert("로그인 실패");
   setSession(d,email); alert("관리자 로그인됐습니다."); showAdmin(); refreshStatus();
 }
-function logout(){ token=""; ["sb_token","sb_email","sb_uid","sb_vehicle"].forEach(k=>localStorage.removeItem(k)); location.reload(); }
+async function refreshSessionIfNeeded(){
+  const rt=localStorage.getItem("sb_refresh");
+  if(!rt||(token&&!tokenExpired)) return;
+  try{
+    const r=await fetch(SUPABASE_URL+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:HPUB(),body:JSON.stringify({refresh_token:rt})});
+    const d=await r.json();
+    if(r.ok&&d.access_token){ setSession(d,localStorage.getItem("sb_email")||myEmail); }
+    else { token=""; ["sb_token","sb_email","sb_uid","sb_vehicle","sb_refresh"].forEach(k=>localStorage.removeItem(k)); }
+  }catch(e){}
+}
+setInterval(()=>{tokenExpired=true;refreshSessionIfNeeded();},50*60*1000);
+function logout(){ token=""; ["sb_token","sb_email","sb_uid","sb_vehicle","sb_refresh"].forEach(k=>localStorage.removeItem(k)); location.reload(); }
 async function approveMember(id,ok){ const r= ok? await fetch(SUPABASE_URL+"/rest/v1/profiles?id=eq."+id,{method:"PATCH",headers:H(),body:JSON.stringify({approved:true})}) : await fetch(SUPABASE_URL+"/rest/v1/profiles?id=eq."+id,{method:"DELETE",headers:H()}); if(!r.ok)return alert("처리 실패"); showAdmin(); }
 async function resetMemberPassword(id,v){ const pw=prompt(v+"호 회원의 임시 비밀번호를 정하세요. (6자 이상)"); if(!pw)return; if(pw.length<6)return alert("비밀번호는 6자 이상으로 해주세요."); const r=await fetch(SUPABASE_URL+"/functions/v1/reset-password",{method:"POST",headers:H(),body:JSON.stringify({user_id:id,password:pw})}); const d=await r.json().catch(()=>({})); if(!r.ok)return alert("비밀번호 초기화 실패: "+(d.error||"잠시 후 다시 해주세요.")); alert(v+"호 비밀번호를 바꿨습니다. 회원에게 임시 비밀번호를 알려주세요."); }
 async function removeMember(id,v){ if(!confirm(v+"호 회원을 탈퇴 처리할까요?"))return; const r=await fetch(SUPABASE_URL+"/rest/v1/profiles?id=eq."+id,{method:"DELETE",headers:H()}); if(!r.ok)return alert("처리 실패"); showAdmin(); }
@@ -659,8 +670,7 @@ async function saveInvoiceProcessing(){
   loadInvoices(); adminBadge();
 }
 
- showAdmin(); refreshStatus();
-loadFree();
+(async()=>{await refreshSessionIfNeeded(); showAdmin(); refreshStatus(); loadFree();})();
 </script>
 </body>
 </html>
