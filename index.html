@@ -334,7 +334,6 @@ async function loadLocMembers(){
 async function initSettings(){applyTheme();initPushToggle();try{const row=await myLocationRow();const t=document.getElementById("loc-toggle");if(row&&row.sharing){t.checked=true;document.getElementById("loc-options").classList.remove("hidden");await loadLocMembers();if(locWatch===null)toggleLocation(t);}}catch(e){}}
 async function loadMap(){
  const list=document.getElementById("map-list");
- if(!window.L){list.textContent="지도를 불러오지 못했습니다.";return;}
  if(!window.kakao||!kakao.maps){$("map-list").textContent="카카오지도를 불러오지 못했습니다.";return;}
  await new Promise(r=>kakao.maps.load(r));
  if(!mapObj){mapObj=new kakao.maps.Map($("map"),{center:new kakao.maps.LatLng(37.68,127.89),level:9});}
