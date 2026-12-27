@@ -212,7 +212,7 @@ nav button:active,button.act:active,nav button.pressed,button.act.pressed{transf
 <button class="act" onclick="logout()">로그아웃</button>
 </div>
 </section>
-<section id="tab-map" class="hidden"><div class="card"><h3>위치 지도</h3><p class="meta">위치공유를 켠 회원만 표시됩니다. 게시판을 열어 둔 동안 위치가 갱신됩니다.</p><div id="map" onclick="mapFull()"></div><div id="map-screen" style="display:none;position:fixed;inset:0;z-index:9998;background:#fff"></div><button id="map-close" class="act" onclick="mapFullClose()">닫기</button><p id="map-list" class="meta"></p><button class="act" onclick="loadMap()">위치 새로고침</button></div></section>
+<section id="tab-map" class="hidden"><div class="card"><h3>위치 지도</h3><p class="meta">위치공유를 켠 회원만 표시됩니다. 게시판을 열어 둔 동안 위치가 갱신됩니다.</p><div id="map" onclick="mapFull()"></div><div id="map-screen" style="display:none;position:fixed;inset:0;z-index:9998;background:#fff"></div><button id="map-close" class="act" onclick="mapFullClose()">닫기</button><p id="map-list" class="meta"></p><button class="act" onclick="loadMap()">위치 새로고침</button> <button class="act" onclick="shareEta(this)">배차팀장에게 도착시간 공유</button></div></section>
 <section id="tab-settings" class="hidden">
 <div class="card"><h3>설정</h3>
 <p><label style="display:flex;align-items:center;justify-content:space-between">새 글 알림 <span class="switch"><input type="checkbox" id="push-toggle" onchange="togglePush(this)"><span class="slider"></span></span></label></p>
@@ -352,6 +352,18 @@ let branchCache=null;
 function naviTo(name,lat,lon){try{if(window.Kakao&&!Kakao.isInitialized())Kakao.init("cc8b96112e18a79668e50abb85ff8d41");Kakao.Navi.start({name:name+"지점",x:lon,y:lat,coordType:"wgs84",vehicleType:5});}catch(e){window.open("https://map.kakao.com/link/to/"+encodeURIComponent(name)+","+lat+","+lon,"_blank");}}
 async function drawBranches(map){if(!branchCache){branchCache=[];const gc=new kakao.maps.services.Geocoder();for(const [name,addr] of BRANCHES){await new Promise(res=>gc.addressSearch(addr,(r,st)=>{if(st===kakao.maps.services.Status.OK&&r[0]){branchCache.push([name,parseFloat(r[0].y),parseFloat(r[0].x)]);res();}else new kakao.maps.services.Places().keywordSearch(addr,(r2,st2)=>{if(st2===kakao.maps.services.Status.OK&&r2[0])branchCache.push([name,parseFloat(r2[0].y),parseFloat(r2[0].x)]);res();});}));}}
 branchCache.forEach(([name,lat,lon])=>{const el=document.createElement("div");el.className="branch-label";el.textContent=name;el.onclick=e=>{e.stopPropagation();naviTo(name,lat,lon);};new kakao.maps.CustomOverlay({position:new kakao.maps.LatLng(lat,lon),content:el,yAnchor:0.5,clickable:true}).setMap(map);});}
+async function shareEta(btn){btn.disabled=true;btn.textContent="도착시간 계산 중…";
+ try{const pos=await new Promise((res,rej)=>navigator.geolocation.getCurrentPosition(res,rej,{timeout:10000}));
+ const lat=pos.coords.latitude,lon=pos.coords.longitude;
+ const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${lon},${lat};127.8412,37.6915?overview=false`);
+ const j=await r.json();const sec=j.routes[0].duration;
+ const eta=new Date(Date.now()+sec*1000);
+ const hh=String(eta.getHours()).padStart(2,"0"),mm=String(eta.getMinutes()).padStart(2,"0");
+ const veh=(myProfile&&myProfile.vehicle)?myProfile.vehicle+"호 ":"";
+ const body=encodeURIComponent(`${veh}강원공장 도착예상 ${hh}:${mm}입니다.`);
+ location.href=`sms:01082050008?&body=${body}`;
+ }catch(e){alert("도착시간을 계산하지 못했습니다. 위치 권한을 확인해 주세요.");}
+ btn.disabled=false;btn.textContent="배차팀장에게 도착시간 공유";}
 async function loadMap(){
  const list=document.getElementById("map-list");
  if(!window.kakao||!kakao.maps){document.getElementById("map-list").textContent="카카오지도를 불러오지 못했습니다.";return;}
