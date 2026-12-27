@@ -356,7 +356,7 @@ async function loadMap(){
  const list=document.getElementById("map-list");
  if(!window.kakao||!kakao.maps){document.getElementById("map-list").textContent="카카오지도를 불러오지 못했습니다.";return;}
  await new Promise(r=>kakao.maps.load(r));
- if(!mapObj){mapObj=new kakao.maps.Map(document.getElementById("map"),{center:new kakao.maps.LatLng(36.4,127.9),level:12});}
+ if(!mapObj){mapObj=new kakao.maps.Map(document.getElementById("map"),{center:new kakao.maps.LatLng(36.2,127.9),level:13});}
  setTimeout(()=>mapObj.relayout(),100);
  mapMarkers.forEach(m=>m.setMap(null));mapMarkers=[];
  const r=await fetch(SUPABASE_URL+"/rest/v1/locations?select=*&sharing=eq.true",{headers:H()});const d=await r.json();
