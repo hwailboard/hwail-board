@@ -395,10 +395,9 @@ async function loadNotices(){
 async function toggleHomeNotice(id){
   const el=document.getElementById("hn-"+id);
   if(!el.classList.contains("hidden")){el.classList.add("hidden");return;}
-  if(!token){alert("로그인한 회원만 내용을 볼 수 있습니다.");return;}
   if(!el.innerHTML){
-    const r=await fetch(SUPABASE_URL+"/rest/v1/notices?select=*&id=eq."+id,{headers:H()}); const d=await r.json();
-    if(!Array.isArray(d)||!d.length){alert("승인된 회원만 내용을 볼 수 있습니다.");return;}
+    const r=await fetch(SUPABASE_URL+"/rest/v1/notices?select=*&id=eq."+id,{headers:token?H():HPUB()}); const d=await r.json();
+    if(!Array.isArray(d)||!d.length){alert("공지를 불러오지 못했습니다.");return;}
     const n=d[0]; noticesCache.push(n);
     el.innerHTML=`<p>${esc(n.body).split("\n").join("<br>")}</p>${acctBtn(n.body)}${media(n.attachment_url)}${(myEmail===ADMIN_EMAIL||myIsAdmin)?`<button class="act" onclick="editNotice(${n.id})">수정</button> <button class="act" style="background:#a33" onclick="delNotice(${n.id})">삭제</button>`:""}`;
   }
