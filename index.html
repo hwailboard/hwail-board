@@ -41,7 +41,6 @@ nav button:active,button.act:active,nav button.pressed,button.act.pressed{transf
 <button data-tab="settings" id="nav-settings">설정</button>
 </nav>
 <div id="menu-sheet" onclick="if(event.target===this)toggleMenu()"><div id="menu-list">
-<button data-tab="notice">회비/공병상차</button>
 <button data-tab="faq">회칙·질문</button>
 <button data-tab="board">건의·불만</button>
 <button data-tab="free">자유게시판</button>
@@ -74,7 +73,6 @@ nav button:active,button.act:active,nav button.pressed,button.act.pressed{transf
 <div id="home-notices"></div>
 <div class="card"><img src="main.jpg" style="width:100%;border-radius:8px"></div>
 </section>
-<section id="tab-notice" class="hidden"><div id="notices"></div></section>
 
 <section id="tab-faq" class="hidden">
 <div class="card"><h3>화일 개인차 차주회 회칙 (최종 개정판)</h3>
@@ -236,7 +234,7 @@ function toggleMenu(){const sh=document.getElementById("menu-sheet");const open=
 function showTab(name){if(document.getElementById("menu-sheet").classList.contains("open")){document.getElementById("menu-sheet").classList.remove("open");lockScroll(false);}
   if((name==="board"||name==="free"||name==="personal"||name==="map"||name==="settings")&&!localStorage.getItem("sb_token")){ alert("로그인 후 이용할 수 있습니다."); return; }
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.tab===name));
-  ["home","notice","faq","board","free","personal","daegu","date","traffic","fuel","map","settings","admin"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==name));
+  ["home","faq","board","free","personal","daegu","date","traffic","fuel","map","settings","admin"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==name));
   if(name==="fuel"&&!window.fuelLoaded){window.fuelLoaded=true;loadFactoryFuel();}
   if(name==="personal")loadInvoices();
   if(name==="map")loadMap();
@@ -374,7 +372,7 @@ async function loadNotices(){
     const r=await fetchT(SUPABASE_URL+"/rest/v1/notices?select=*&category=neq.home&order=created_at.desc",{headers:token?H():HPUB()});
     const d=await r.json(); if(!Array.isArray(d)) throw 0;
     noticesCache=d;
-    document.getElementById("notices").innerHTML=d.length?d.map(n=>`<div class="card"><h3>${esc(n.title)}</h3><p class="meta">${fmt(n.created_at)}</p><p>${esc(n.body).split("\n").join("<br>")}</p>${acctBtn(n.body)}${media(n.attachment_url)}${(myEmail===ADMIN_EMAIL||myIsAdmin)?`<button class="act" onclick="editNotice(${n.id})">수정</button> <button class="act" style="background:#a33" onclick="delNotice(${n.id})">삭제</button>`:""}</div>`).join(""):'<div class="card">공지가 없습니다.</div>';
+    const _ne=document.getElementById("notices");if(_ne)_ne.innerHTML=d.length?d.map(n=>`<div class="card"><h3>${esc(n.title)}</h3><p class="meta">${fmt(n.created_at)}</p><p>${esc(n.body).split("\n").join("<br>")}</p>${acctBtn(n.body)}${media(n.attachment_url)}${(myEmail===ADMIN_EMAIL||myIsAdmin)?`<button class="act" onclick="editNotice(${n.id})">수정</button> <button class="act" style="background:#a33" onclick="delNotice(${n.id})">삭제</button>`:""}</div>`).join(""):'<div class="card">공지가 없습니다.</div>';
   }catch(e){ document.getElementById("notices").innerHTML='<div class="card">불러오지 못했습니다. 새로고침해 주세요.</div>'; }
   try{
     const r=await fetchT(SUPABASE_URL+"/rest/v1/rpc/home_notice_titles",{method:"POST",headers:HPUB(),body:"{}"});
