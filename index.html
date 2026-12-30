@@ -65,6 +65,14 @@ nav button:active,button.act:active,nav button.pressed,button.act.pressed{transf
 <p class="meta" id="m-status"></p>
 </div>
 <div class="card hidden" id="welcome-card"><h3 id="welcome-text"></h3><button class="act" id="invoice-menu-btn" onclick="showTab('personal')">송장정리</button> <button class="act" style="background:#666" onclick="toggleSub('password-card')">비밀번호 변경</button> <button class="act" style="background:#888" onclick="logout()">로그아웃</button><div id="fishing-menu" style="display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><button class="act" onclick="window.open('https://www.badatime.com/','_blank')">물때 정보</button><button class="act" onclick="window.open('https://www.weather.go.kr/w/special/csat/sea.do','_blank')">바다날씨</button><button class="act" onclick="window.open('https://www.khoa.go.kr/','_blank')">조류 정보</button><button class="act" onclick="window.open('https://naksidae.com/guide/geumeogi','_blank')">금어기·금지체장</button></div></div>
+<div class="card hidden" id="maintenance-card"><h3 id="maintenance-title">정비내역</h3>
+<div id="maintenance-status"><p class="meta">정비내역을 불러오는 중…</p></div>
+<input id="maintenance-files" type="file" multiple>
+<button class="act" onclick="uploadMaintenance()">정비내역서 올리기</button>
+<button class="act" style="background:#666" onclick="document.getElementById('maintenance-records').classList.toggle('hidden')">날짜별 정비내역 보기</button>
+<p class="meta" id="maintenance-upload-state"></p>
+<div id="maintenance-records" class="hidden"></div>
+<p class="meta">본인 차량 기록만 보입니다. 올린 정비내역서는 평일 밤 10시에 송장과 함께 확인합니다. 운행거리는 운행내역표·관제 확인 내용을 바탕으로 한 추정입니다.</p></div>
 <div class="card hidden" id="password-card"><h3>비밀번호 변경</h3>
 <input id="pw-current" type="password" placeholder="기존 비밀번호">
 <input id="pw-new" type="password" placeholder="새 비밀번호 (6자 이상)">
@@ -155,6 +163,16 @@ nav button:active,button.act:active,nav button.pressed,button.act.pressed{transf
 <input id="inv-proc-note" placeholder="메모 (확인 필요 사유 등)">
 <textarea id="inv-proc-json" rows="8" placeholder='[{"ship_date":"2026-12-24","drive_date":"2026-12-24","category":"제품","from_place":"강원공장 생산","to_place":"성남 물류","item_name":"테라)유흥생20L","quantity":360,"unit":"KEG","pallet_count":10,"invoice_no":"202612-102669"}]'></textarea>
 <button class="act" onclick="saveInvoiceProcessing()">정리 저장</button> <button class="act" style="background:#666" onclick="cleanupOldInvoicePhotos()">2달 지난 사진 삭제</button></div>
+<div class="card hidden" id="maint-admin"><h3>정비내역 정리 입력 (최종관리자)</h3>
+<div id="maint-admin-list">불러오는 중…</div>
+<input id="maint-proc-id" placeholder="정비내역서 번호">
+<select id="maint-proc-status"><option value="processed">정리 완료</option><option value="needs_review">확인 필요</option><option value="pending">정리 대기</option><option value="failed">정리 실패</option></select>
+<input id="maint-proc-note" placeholder="메모">
+<textarea id="maint-proc-json" rows="8" placeholder='{"service_date":"2026-12-29","odometer_km":1099744,"workshop":"원주현대대상용서비스","total_cost":2475550,"summary":"엔진오일·필터류 교체 등","items":["엔진오일","오일필터"],"consumables":[{"type":"engine_oil"},{"type":"oil_filter"}]}'></textarea>
+<button class="act" onclick="saveMaintenanceProcessing()">정비 기록 저장</button>
+<h3>차량별 월 운행거리 추정 입력</h3>
+<textarea id="distance-json" rows="5" placeholder='[{"vehicle":"6664","month":"2026-12","estimated_km":6200,"source":"운행내역표·관제 추정"}]'></textarea>
+<button class="act" onclick="saveDistanceEstimates()">운행거리 추정 저장</button></div>
 </section>
 
 <section id="tab-daegu" class="hidden">
@@ -405,7 +423,7 @@ async function myProfile(){ if(!myId) return null; const r=await fetch(SUPABASE_
 const PERSONAL_VEHICLES=["2208", "2209", "2213", "2214", "2217", "2219", "2221", "2224", "2226", "2228", "2229", "2232", "2233", "2239", "2245", "2247", "2248", "2254", "5469", "5476", "5488", "5523", "6645", "6664", "9578", "9787"];
 const NAMES={"2208":"함충인","2209":"김경래","2213":"이상규","2214":"정지봉","2217":"최성문","2219":"유기형","2221":"손영기","2224":"공명석","2226":"선상수","2228":"이승현","2229":"주태형","2232":"정의재","2233":"박한민","2239":"정석진","2245":"남윤길","2247":"배진우","2248":"최재혁","2254":"박영덕","5469":"김동인","5476":"최태수","5488":"김무남","5523":"최화동","6645":"장명규","6664":"이윤복","9578":"김유희","9787":"이경후"};
 function toggleSub(id){document.getElementById(id).classList.toggle("hidden");}
-async function refreshStatus(){ const el=document.getElementById("m-status"); const hs=document.getElementById("login-state"); const set=t=>{if(el)el.textContent=t; if(hs)hs.textContent=t;}; const navAdmin=document.getElementById("nav-admin"); const navSet=document.getElementById("nav-settings"),navMap=document.getElementById("nav-map"); if(!token){if(navAdmin)navAdmin.classList.add("hidden"); if(navSet)navSet.classList.add("hidden"); if(navMap)navMap.classList.add("hidden");set("로그인 안 됨");document.getElementById("login-card").classList.remove("hidden");document.getElementById("welcome-card").classList.add("hidden");return;} if(navSet)navSet.classList.remove("hidden"); if(navMap)navMap.classList.remove("hidden"); const pr0=await myProfile(); myIsAdmin=!!(pr0&&pr0.is_admin); if(pr0&&pr0.vehicle)myVehicle=pr0.vehicle; const ib0=document.getElementById("invoice-menu-btn"); if(ib0){ib0.textContent=(myVehicle?myVehicle+"호 ":"")+"송장정리"; ib0.classList.toggle("hidden",!(myEmail===ADMIN_EMAIL||myIsAdmin||(pr0&&pr0.approved)));} if((myEmail===ADMIN_EMAIL||myIsAdmin)){if(navAdmin)navAdmin.classList.remove("hidden");set("관리자로 로그인 중");document.getElementById("login-card").classList.add("hidden");document.getElementById("welcome-card").classList.remove("hidden");document.getElementById("welcome-text").textContent="관리자님 수고하십니다.";document.getElementById("fishing-menu").style.display=myVehicle==="5476"?"grid":"none"; showAdmin(); loadNotices(); adminBadge(); return;} if(navAdmin)navAdmin.classList.add("hidden"); const pr=await myProfile(); if(pr){myVehicle=pr.vehicle; const ib=document.getElementById("invoice-menu-btn"); if(ib)ib.textContent=myVehicle+"호 송장정리";document.getElementById("login-card").classList.add("hidden");const wc=document.getElementById("welcome-card");wc.classList.remove("hidden");document.getElementById("welcome-text").textContent=(NAMES[pr.vehicle]?NAMES[pr.vehicle]+" 회원님 환영합니다.":pr.vehicle+"호 회원님 환영합니다.")+(pr.approved?"":" (승인 대기 중)");localStorage.setItem("sb_vehicle",myVehicle);document.getElementById("fishing-menu").style.display=myVehicle==="5476"?"grid":"none";set(pr.vehicle+"호 회원으로 로그인 중"+(pr.approved?" (승인됨)":" (승인 대기 중)"));} else set("로그인 중"); }
+async function refreshStatus(){ const el=document.getElementById("m-status"); const hs=document.getElementById("login-state"); const set=t=>{if(el)el.textContent=t; if(hs)hs.textContent=t;}; const navAdmin=document.getElementById("nav-admin"); const navSet=document.getElementById("nav-settings"),navMap=document.getElementById("nav-map"); if(!token){if(navAdmin)navAdmin.classList.add("hidden"); if(navSet)navSet.classList.add("hidden"); if(navMap)navMap.classList.add("hidden");set("로그인 안 됨");document.getElementById("login-card").classList.remove("hidden");document.getElementById("welcome-card").classList.add("hidden");const mc0=document.getElementById("maintenance-card");if(mc0)mc0.classList.add("hidden");return;} if(navSet)navSet.classList.remove("hidden"); if(navMap)navMap.classList.remove("hidden"); const pr0=await myProfile(); myIsAdmin=!!(pr0&&pr0.is_admin); if(pr0&&pr0.vehicle)myVehicle=pr0.vehicle; const ib0=document.getElementById("invoice-menu-btn"); if(ib0){ib0.textContent=(myVehicle?myVehicle+"호 ":"")+"송장정리"; ib0.classList.toggle("hidden",!(myEmail===ADMIN_EMAIL||myIsAdmin||(pr0&&pr0.approved)));} if((myEmail===ADMIN_EMAIL||myIsAdmin)){if(navAdmin)navAdmin.classList.remove("hidden");set("관리자로 로그인 중");document.getElementById("login-card").classList.add("hidden");document.getElementById("welcome-card").classList.remove("hidden");document.getElementById("welcome-text").textContent="관리자님 수고하십니다.";document.getElementById("fishing-menu").style.display=myVehicle==="5476"?"grid":"none"; showAdmin(); loadNotices(); adminBadge(); loadMaintenanceHome(); return;} if(navAdmin)navAdmin.classList.add("hidden"); const pr=await myProfile(); if(pr){myVehicle=pr.vehicle; const ib=document.getElementById("invoice-menu-btn"); if(ib)ib.textContent=myVehicle+"호 송장정리";document.getElementById("login-card").classList.add("hidden");const wc=document.getElementById("welcome-card");wc.classList.remove("hidden");document.getElementById("welcome-text").textContent=(NAMES[pr.vehicle]?NAMES[pr.vehicle]+" 회원님 환영합니다.":pr.vehicle+"호 회원님 환영합니다.")+(pr.approved?"":" (승인 대기 중)");localStorage.setItem("sb_vehicle",myVehicle);document.getElementById("fishing-menu").style.display=myVehicle==="5476"?"grid":"none";set(pr.vehicle+"호 회원으로 로그인 중"+(pr.approved?" (승인됨)":" (승인 대기 중)"));} else set("로그인 중"); loadMaintenanceHome(); }
 async function changePassword(){
   const cur=document.getElementById("pw-current").value;
   const nw=document.getElementById("pw-new").value;
@@ -614,7 +632,7 @@ async function loadInvoices(){
   if(!token){ linesEl.innerHTML="로그인 후 이용할 수 있습니다."; uploadsEl.innerHTML=""; return; }
   const monthEl=document.getElementById("inv-month");
   if(!monthEl.value){ const now=new Date(); monthEl.value=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0"); }
-  document.getElementById("inv-admin").classList.toggle("hidden",!(isFinalAdmin()&&invoiceProcessMode()));
+  document.getElementById("inv-admin").classList.toggle("hidden",!(isFinalAdmin()&&invoiceProcessMode())); loadMaintenanceAdmin();
   document.getElementById("inv-upload-card").classList.toggle("hidden",isFinalAdmin());
   const vehicleEl=document.getElementById("inv-vehicle");
   vehicleEl.classList.toggle("hidden",!(isFinalAdmin()&&invoiceProcessMode()));
@@ -745,6 +763,153 @@ async function saveManualInvoice(id){
   const pr=await fetch(SUPABASE_URL+"/rest/v1/invoice_uploads?id=eq."+id,{method:"PATCH",headers:H(),body:JSON.stringify({status:"processed",note:"본인이 직접 입력했습니다.",processed_at:new Date().toISOString()})});
   if(!pr.ok)return alert("기록은 저장됐지만 송장 상태를 바꾸지 못했습니다.");
   manualInvoiceRows[id]=[];manualInvoiceRows[0]=[];alert("직접입력으로 정리했습니다.");loadInvoices();
+}
+
+const CONSUMABLE_RULES=[
+ {type:"engine_oil",label:"엔진오일",km:35000,alertKm:32000,months:6},
+ {type:"oil_filter",label:"오일필터",km:35000,months:6},
+ {type:"fuel_filter",label:"연료필터",km:40000,months:null},
+ {type:"air_cleaner",label:"에어클리너",km:300000,months:30,note:"경고등이 켜지면 주기와 관계없이 확인"},
+ {type:"urea_filter",label:"우레아 필터",km:100000,months:null},
+ {type:"air_dryer",label:"에어드라이어 카트리지",km:null,months:24,note:"기계식은 50,000km/12개월 기준이 있어 형식 확인 필요"},
+ {type:"coolant",label:"냉각수",km:null,months:24,note:"LLC-2는 2년/40,000km, LLC-10은 10년/200,000km로 종류 확인 필요"},
+ {type:"transmission_oil",label:"변속기오일",km:null,months:24,note:"오일 규격에 따라 주기가 달라 정비소에서 확인"},
+ {type:"differential_oil",label:"디퍼렌셜오일",km:null,months:12,note:"광유/합성유에 따라 주기가 달라 정비소에서 확인"},
+ {type:"grease",label:"그리스 주입",km:35000,months:6},
+ {type:"wiper",label:"와이퍼",km:null,months:12}
+];
+function maintMonthKey(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");}
+function estimateKmSince(serviceDate,estimates){
+ if(!serviceDate||!estimates.length)return null;
+ const sd=new Date(serviceDate+"T00:00:00"), now=new Date(); let total=0,found=false;
+ for(const e of estimates){
+   const [y,m]=String(e.month).split("-").map(Number); if(!y||!m)continue;
+   const start=new Date(y,m-1,1), end=new Date(y,m,1);
+   if(end<=sd||start>now)continue;
+   found=true;
+   const from=sd>start?sd:start, to=now<end?now:end;
+   const ratio=Math.max(0,(to-from)/(end-start));
+   total+=Number(e.estimated_km||0)*ratio;
+ }
+ return found?Math.round(total):null;
+}
+function consumableStatus(records,estimates){
+ const latest={};
+ for(const r of records){
+   const list=Array.isArray(r.consumables)?r.consumables:[];
+   for(const c of list){
+     const date=c.date||r.service_date; if(!c.type||!date)continue;
+     if(!latest[c.type]||date>latest[c.type].date)latest[c.type]={date,odometer:c.odometer_km||r.odometer_km||null};
+   }
+ }
+ return CONSUMABLE_RULES.filter(rule=>latest[rule.type]).map(rule=>{
+   const last=latest[rule.type], km=estimateKmSince(last.date,estimates);
+   const months=(Date.now()-new Date(last.date+"T00:00:00"))/(1000*60*60*24*30.44);
+   let level="ok",msg="";
+   if(rule.type==="engine_oil"&&km!=null&&km>=rule.alertKm){level="alert";msg="엔진오일 확인하세요.";}
+   else if((rule.km&&km!=null&&km>=rule.km)||(rule.months&&months>=rule.months)){level="alert";msg=rule.label+" 교환/점검 시기입니다.";}
+   else if((rule.km&&km!=null&&km>=rule.km*0.8)||(rule.months&&months>=rule.months*0.8)){level="warn";msg=rule.label+" 교환 시기가 가까워지고 있습니다.";}
+   return {...rule,last,km,months,level,msg};
+ });
+}
+async function loadMaintenanceHome(){
+ const card=document.getElementById("maintenance-card"); if(!card)return;
+ if(!token||isFinalAdmin()){card.classList.add("hidden");return;}
+ const pr=await myProfile();
+ if(!pr||!pr.approved){card.classList.add("hidden");return;}
+ card.classList.remove("hidden");
+ document.getElementById("maintenance-title").textContent=pr.vehicle+"호 정비내역";
+ try{
+  const [ur,rr,er]=await Promise.all([
+   fetchT(SUPABASE_URL+"/rest/v1/maintenance_uploads?select=*&order=uploaded_at.desc&limit=100",{headers:H()}),
+   fetchT(SUPABASE_URL+"/rest/v1/maintenance_records?select=*&order=service_date.desc,id.desc&limit=200",{headers:H()}),
+   fetchT(SUPABASE_URL+"/rest/v1/vehicle_distance_estimates?select=*&vehicle=eq."+encodeURIComponent(pr.vehicle)+"&order=month.asc",{headers:H()})
+  ]);
+  const uploads=await ur.json(),records=await rr.json(),estimates=await er.json();
+  if(!Array.isArray(uploads)||!Array.isArray(records)||!Array.isArray(estimates))throw 0;
+  const pending=uploads.filter(u=>u.status==="pending").length, review=uploads.filter(u=>u.status==="needs_review"||u.status==="failed").length;
+  const stats=consumableStatus(records,estimates);
+  const statusEl=document.getElementById("maintenance-status");
+  if(!records.length){
+    statusEl.innerHTML="<p class=\"meta\">아직 정리된 정비내역이 없습니다. 정비내역서 사진을 올리면 평일 밤 10시에 송장과 함께 확인해 날짜·주행거리·작업 내용을 정리합니다.</p>";
+  }else if(!stats.length){
+    statusEl.innerHTML="<p class=\"meta\">정비내역은 있으나 소모품 교환 기록이 아직 없습니다.</p>";
+  }else{
+    statusEl.innerHTML=stats.map(s=>{
+      const bg=s.level==="alert"?"#fdecea":s.level==="warn"?"#fff7e0":"#eef7ee";
+      const kmText=s.km==null?"운행거리 추정 자료가 아직 없습니다":"약 "+s.km.toLocaleString()+"km 주행 중입니다";
+      return `<p style="background:${bg};border-radius:8px;padding:9px;margin:7px 0"><b>${esc(s.label)}</b> · ${esc(s.last.date)} 교환 후 ${kmText}${s.last.odometer?" · 교환 당시 "+Number(s.last.odometer).toLocaleString()+"km":""}${s.msg?"<br><b>"+esc(s.msg)+"</b>":""}${s.note?"<br><span class=\"meta\">"+esc(s.note)+"</span>":""}</p>`;
+    }).join("");
+  }
+  document.getElementById("maintenance-upload-state").textContent=(pending?"정리 대기 "+pending+"장 · ":"")+(review?"확인 필요 "+review+"장":"");
+  const list=document.getElementById("maintenance-records");
+  list.innerHTML=records.length?records.map(r=>`<p style="border-top:1px solid #eee;padding:8px 0"><b>${esc(r.service_date||"날짜 미확인")}</b>${r.odometer_km?" · "+Number(r.odometer_km).toLocaleString()+"km":""}${r.workshop?" · "+esc(r.workshop):""}<br>${esc(r.summary||"")}${Array.isArray(r.items)&&r.items.length?"<br><span class=\"meta\">"+r.items.map(x=>esc(typeof x==="string"?x:(x.name||""))).filter(Boolean).join(" · ")+"</span>":""}${r.total_cost?"<br><span class=\"meta\">총 "+Number(r.total_cost).toLocaleString()+"원</span>":""}</p>`).join(""):"<p class=\"meta\">아직 정리된 정비내역이 없습니다.</p>";
+ }catch(e){
+  document.getElementById("maintenance-status").innerHTML="<p class=\"meta\">정비내역을 불러오지 못했습니다. 새로고침해 주세요.</p>";
+ }
+}
+async function uploadMaintenance(){
+ const input=document.getElementById("maintenance-files"),state=document.getElementById("maintenance-upload-state");
+ const files=[...input.files]; if(!files.length)return alert("정비내역서 사진을 선택하세요.");
+ const pr=await myProfile(); if(!pr||!pr.approved)return alert("승인된 회원만 올릴 수 있습니다.");
+ let done=0;
+ for(const file of files){
+  state.textContent=(done+1)+" / "+files.length+"장 올리는 중…";
+  let blob; try{blob=await compressInvoice(file);}catch(e){state.textContent="사진 파일만 올릴 수 있습니다.";return;}
+  const path=myId+"/"+Date.now()+"-"+Math.random().toString(36).slice(2)+".jpg";
+  const up=await fetch(SUPABASE_URL+"/storage/v1/object/maintenance-files/"+path,{method:"POST",headers:{"apikey":SUPABASE_KEY,"Authorization":"Bearer "+token,"Content-Type":blob.type||"image/jpeg"},body:blob});
+  if(!up.ok){state.textContent="사진 올리기에 실패했습니다.";return;}
+  const r=await fetch(SUPABASE_URL+"/rest/v1/maintenance_uploads",{method:"POST",headers:H(),body:JSON.stringify({owner_id:myId,vehicle:pr.vehicle,storage_path:path,original_name:file.name})});
+  if(!r.ok){await fetch(SUPABASE_URL+"/storage/v1/object/maintenance-files/"+path,{method:"DELETE",headers:H()});state.textContent="정비내역 기록 저장에 실패했습니다.";return;}
+  done++;
+ }
+ input.value="";state.textContent=done+"장 올렸습니다. 평일 밤 10시에 송장과 함께 확인합니다.";loadMaintenanceHome();
+}
+
+async function loadMaintenanceAdmin(){
+ const card=document.getElementById("maint-admin"); if(!card)return;
+ const show=isFinalAdmin()&&invoiceProcessMode(); card.classList.toggle("hidden",!show); if(!show)return;
+ try{
+  const r=await fetchT(SUPABASE_URL+"/rest/v1/maintenance_uploads?select=*&order=uploaded_at.desc&limit=300",{headers:H()});
+  const rows=await r.json(); if(!Array.isArray(rows))throw 0;
+  document.getElementById("maint-admin-list").innerHTML=rows.length?rows.map(u=>`<p style="border-top:1px solid #eee;padding:8px 0"><b>#${u.id}</b> ${esc(u.vehicle)}호 · ${fmt(u.uploaded_at)} · ${INV_STATUS[u.status]||esc(u.status)}${u.note?"<br><span class=\"meta\">"+esc(u.note)+"</span>":""}<br><button class="act" onclick="viewMaintenance('${esc(u.storage_path)}')">사진 보기</button></p>`).join(""):"<p class=\"meta\">올린 정비내역서가 없습니다.</p>";
+ }catch(e){document.getElementById("maint-admin-list").innerHTML="불러오지 못했습니다.";}
+}
+async function viewMaintenance(path){
+ const r=await fetch(SUPABASE_URL+"/storage/v1/object/sign/maintenance-files/"+path,{method:"POST",headers:H(),body:JSON.stringify({expiresIn:3600})});
+ const d=await r.json(); if(!r.ok||!d.signedURL)return alert("사진을 열지 못했습니다.");
+ window.open(SUPABASE_URL+"/storage/v1"+d.signedURL,"_blank");
+}
+async function saveMaintenanceProcessing(){
+ if(!isFinalAdmin())return alert("최종관리자만 정리할 수 있습니다.");
+ const id=document.getElementById("maint-proc-id").value.trim();
+ const status=document.getElementById("maint-proc-status").value;
+ const note=document.getElementById("maint-proc-note").value.trim()||null;
+ const text=document.getElementById("maint-proc-json").value.trim();
+ if(!id)return alert("정비내역서 번호를 넣으세요.");
+ let rec=null; if(text){try{rec=JSON.parse(text);}catch(e){return alert("정비 기록 JSON을 확인하세요.");}}
+ const ur=await fetch(SUPABASE_URL+"/rest/v1/maintenance_uploads?select=*&id=eq."+encodeURIComponent(id),{headers:H()});
+ const uploads=await ur.json(); if(!Array.isArray(uploads)||!uploads.length)return alert("정비내역서를 찾지 못했습니다.");
+ const u=uploads[0];
+ if(rec){
+  const dr=await fetch(SUPABASE_URL+"/rest/v1/maintenance_records?upload_id=eq."+u.id,{method:"DELETE",headers:H()});
+  if(!dr.ok)return alert("기존 정비 기록을 지우지 못했습니다.");
+  const payload={upload_id:u.id,owner_id:u.owner_id,vehicle:u.vehicle,service_date:rec.service_date||null,odometer_km:rec.odometer_km==null?null:Number(rec.odometer_km),workshop:rec.workshop||null,total_cost:rec.total_cost==null?null:Number(rec.total_cost),summary:rec.summary||null,items:Array.isArray(rec.items)?rec.items:[],consumables:Array.isArray(rec.consumables)?rec.consumables:[]};
+  const ir=await fetch(SUPABASE_URL+"/rest/v1/maintenance_records",{method:"POST",headers:H(),body:JSON.stringify(payload)});
+  if(!ir.ok)return alert("정비 기록을 저장하지 못했습니다.");
+ }
+ const pr=await fetch(SUPABASE_URL+"/rest/v1/maintenance_uploads?id=eq."+u.id,{method:"PATCH",headers:H(),body:JSON.stringify({status,note,processed_at:new Date().toISOString()})});
+ if(!pr.ok)return alert("정비내역서 상태를 저장하지 못했습니다.");
+ alert("저장했습니다.");loadMaintenanceAdmin();
+}
+async function saveDistanceEstimates(){
+ if(!isFinalAdmin())return alert("최종관리자만 저장할 수 있습니다.");
+ let rows; try{rows=JSON.parse(document.getElementById("distance-json").value.trim());}catch(e){return alert("운행거리 JSON을 확인하세요.");}
+ if(!Array.isArray(rows)||!rows.length)return alert("운행거리 배열을 넣으세요.");
+ const payload=rows.map(r=>({vehicle:String(r.vehicle),month:String(r.month),estimated_km:Number(r.estimated_km),source:r.source||"운행내역표·관제 추정",updated_at:new Date().toISOString()}));
+ const r=await fetch(SUPABASE_URL+"/rest/v1/vehicle_distance_estimates",{method:"POST",headers:{...H(),"Prefer":"resolution=merge-duplicates"},body:JSON.stringify(payload)});
+ if(!r.ok)return alert("운행거리 추정을 저장하지 못했습니다.");
+ alert(payload.length+"대 운행거리 추정을 저장했습니다.");
 }
 
 function invoiceTableHtml(){
