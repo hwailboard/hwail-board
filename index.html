@@ -137,6 +137,10 @@ nav button:active,button.act:active,nav button.pressed,button.act.pressed{transf
 <input id="inv-files" type="file" multiple>
 <button class="act" onclick="uploadInvoices()">송장 올리기</button>
 <p class="meta" id="inv-upload-state"></p></div>
+<div class="card" id="inv-manual-card"><h3>송장 직접입력</h3>
+<p class="meta">사진 판정이 안 되거나 사진 없이 정리할 때 사용하세요. 제품/용기를 고르면 품목 목록이 바뀌고, 파레트 수를 고르면 운송량이 자동 계산됩니다. 저장은 승인된 회원 계정으로 로그인했을 때 본인 기록으로 됩니다.</p>
+<button class="act" style="background:#2e7d32" onclick="toggleManualInvoice(0)">직접입력 칸 열기</button>
+<div id="manual-inv-0" class="hidden" style="margin-top:10px;padding:12px;border:1px solid #cfe3d2;border-radius:10px;background:#f6fbf7"></div></div>
 <div class="card" id="inv-monthly-card"><h3>월별 운행 정리</h3>
 <input id="inv-month" type="month" onchange="loadInvoices()">
 <select id="inv-vehicle" class="hidden" onchange="loadInvoices()"><option value="">전체 차량</option></select>
@@ -673,7 +677,7 @@ function toggleManualInvoice(id,uploadedAt){
   if(!box.classList.contains("hidden")){box.classList.add("hidden");return;}
   manualInvoiceRows[id]=manualInvoiceRows[id]||[];
   const d=String(uploadedAt||"").slice(0,10)||new Date().toISOString().slice(0,10);
-  box.innerHTML=`<b>직접입력</b><p class="meta">사진 판정이 안 된 송장입니다. 날짜와 상차지·하차지를 고르고, 제품/용기와 품목, 파레트 수를 선택해 한 줄씩 추가하세요.</p>
+  box.innerHTML=`<b>직접입력</b><p class="meta">날짜와 상차지·하차지를 고르고, 제품/용기와 품목, 파레트 수를 선택해 한 줄씩 추가하세요.</p>
   <label>출하일자 <input type="date" id="manual-date-${id}" value="${d}"></label>
   <label>상차지 <select id="manual-from-${id}">${manualOptions(MANUAL_PLACES,"강원공장 생산")}</select></label>
   <label>하차지 <select id="manual-to-${id}">${manualOptions(MANUAL_PLACES,"하남 물류")}</select></label>
@@ -718,11 +722,21 @@ async function saveManualInvoice(id){
   const to=document.getElementById("manual-to-"+id).value;
   if(!date)return alert("출하일자를 선택하세요.");
   if(from===to&&!confirm("상차지와 하차지가 같습니다. 그대로 저장할까요?"))return;
-  const ur=await fetch(SUPABASE_URL+"/rest/v1/invoice_uploads?select=*&id=eq."+id,{headers:H()});
-  const uploads=await ur.json();
-  if(!Array.isArray(uploads)||!uploads.length)return alert("송장을 찾지 못했습니다.");
-  const u=uploads[0];
-  if(u.owner_id!==myId||!(u.status==="needs_review"||u.status==="failed"))return alert("직접입력할 수 있는 송장이 아닙니다.");
+  let u=null;
+  if(id===0){
+    const pr=await myProfile();
+    if(isFinalAdmin()||!pr||!pr.approved)return alert("직접입력 저장은 승인된 회원 계정으로 로그인해야 합니다. 최종관리자 계정에서는 저장되지 않습니다.");
+    const cr=await fetch(SUPABASE_URL+"/rest/v1/invoice_uploads",{method:"POST",headers:{...H(),"Prefer":"return=representation"},body:JSON.stringify({owner_id:myId,vehicle:pr.vehicle,storage_path:"manual/"+myId+"/"+Date.now()+"-"+Math.random().toString(36).slice(2),original_name:"직접입력",status:"needs_review",note:"직접입력 중"})});
+    const created=await cr.json();
+    if(!cr.ok||!Array.isArray(created)||!created.length)return alert("직접입력 기록을 만들지 못했습니다.");
+    u=created[0]; id=u.id;
+  }else{
+    const ur=await fetch(SUPABASE_URL+"/rest/v1/invoice_uploads?select=*&id=eq."+id,{headers:H()});
+    const uploads=await ur.json();
+    if(!Array.isArray(uploads)||!uploads.length)return alert("송장을 찾지 못했습니다.");
+    u=uploads[0];
+    if(u.owner_id!==myId||!(u.status==="needs_review"||u.status==="failed"))return alert("직접입력할 수 있는 송장이 아닙니다.");
+  }
   const dr=await fetch(SUPABASE_URL+"/rest/v1/invoice_lines?upload_id=eq."+id,{method:"DELETE",headers:H()});
   if(!dr.ok)return alert("기존 기록을 정리하지 못했습니다. 다시 시도해 주세요.");
   const payload=rows.map((r,i)=>({upload_id:id,owner_id:myId,vehicle:u.vehicle,ship_date:date,drive_date:date,category:r.category,from_place:from,to_place:to,item_name:r.item_name,quantity:r.quantity,unit:r.unit,pallet_count:r.pallet_count,invoice_no:null,sort_order:i}));
@@ -730,7 +744,7 @@ async function saveManualInvoice(id){
   if(!ir.ok)return alert("직접입력 기록을 저장하지 못했습니다.");
   const pr=await fetch(SUPABASE_URL+"/rest/v1/invoice_uploads?id=eq."+id,{method:"PATCH",headers:H(),body:JSON.stringify({status:"processed",note:"본인이 직접 입력했습니다.",processed_at:new Date().toISOString()})});
   if(!pr.ok)return alert("기록은 저장됐지만 송장 상태를 바꾸지 못했습니다.");
-  manualInvoiceRows[id]=[];alert("직접입력으로 정리했습니다.");loadInvoices();
+  manualInvoiceRows[id]=[];manualInvoiceRows[0]=[];alert("직접입력으로 정리했습니다.");loadInvoices();
 }
 
 function invoiceTableHtml(){
