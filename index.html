@@ -133,7 +133,7 @@ nav button:active,button.act:active,nav button.pressed,button.act.pressed{transf
 <section id="tab-personal" class="hidden">
 <div class="card" id="inv-upload-card"><h3>송장 사진 올리기</h3>
 <p>송장 사진을 올리면 평일 밤 10시에 AI가 확인해 출하일자·구분·상차지·하차지·품목명·운송량 형식으로 정리합니다. 주말·공휴일에 올린 송장은 다음 일하는 날 밤 10시에 한꺼번에 정리합니다. 월별로 모아 보여주니 사무실 지급명세서와 대조할 수 있습니다.</p>
-<p class="meta">본인만 확인 가능합니다. 천안캔공장·파레트 송장도 그대로 올리세요. 판정이 어려운 송장은 확인 필요로 표시되니 직접 확인해 주세요. 중복된 송장은 한 번만 정리됩니다. 정리된 송장 사진은 2달이 지나면 삭제하고 기록만 남깁니다.</p>
+<p class="meta">본인만 확인 가능합니다. 천안캔공장·파레트 송장도 그대로 올리세요. 판정이 어려운 송장은 확인 필요로 표시되며, 그 송장의 직접입력 버튼으로 제품/용기·품목·파레트 수를 골라 입력할 수 있습니다. 중복된 송장은 한 번만 정리됩니다. 정리된 송장 사진은 2달이 지나면 삭제하고 기록만 남깁니다.</p>
 <input id="inv-files" type="file" multiple>
 <button class="act" onclick="uploadInvoices()">송장 올리기</button>
 <p class="meta" id="inv-upload-state"></p></div>
@@ -645,13 +645,93 @@ async function loadInvoices(){
     linesEl.innerHTML=lines.length?'<div class="inv-wrap"><table class="inv-table"><thead><tr>'+(isFinalAdmin()?"<th>차량</th>":"")+'<th>출하일자</th><th>구분</th><th>상차지</th><th>하차지</th><th>품목명</th><th>운송량</th></tr></thead><tbody>'+
       lines.map(l=>"<tr>"+(isFinalAdmin()?"<td>"+esc(l.vehicle)+"호</td>":"")+"<td>"+esc(l.ship_date||"")+(l.drive_date&&l.drive_date!==l.ship_date?"<br><span class=\"meta\">운행 "+esc(l.drive_date)+"</span>":"")+"</td><td>"+esc(l.category||"")+"</td><td>"+esc(l.from_place||"")+"</td><td>"+esc(l.to_place||"")+"</td><td>"+esc(l.item_name||"")+"</td><td>"+(l.quantity==null?"":Number(l.quantity).toLocaleString())+"</td></tr>").join("")+
       "</tbody></table></div>":"<p class=\"meta\">이 달에 정리된 기록이 없습니다.</p>";
-    uploadsEl.innerHTML=shownUploads.length?shownUploads.map(u=>`<p style="border-top:1px solid #eee;padding:8px 0"><b>#${u.id}</b> ${isFinalAdmin()?esc(u.vehicle)+"호 · ":""}${fmt(u.uploaded_at)} · ${INV_STATUS[u.status]||esc(u.status)}${u.note?"<br><span class=\"meta\">"+esc(u.note)+"</span>":""}<br>${String(u.storage_path||"").startsWith("deleted/")?'<span class="meta">사진은 삭제되고 기록만 남아 있습니다.</span>':`<button class="act" onclick="viewInvoice('${esc(u.storage_path)}')">사진 보기</button>`} <button class="act" style="background:#a33" onclick="deleteInvoice(${u.id},'${esc(u.storage_path)}')">삭제</button></p>`).join(""):"<p class=\"meta\">올린 송장이 없습니다.</p>";
+    uploadsEl.innerHTML=shownUploads.length?shownUploads.map(u=>`<p style="border-top:1px solid #eee;padding:8px 0"><b>#${u.id}</b> ${isFinalAdmin()?esc(u.vehicle)+"호 · ":""}${fmt(u.uploaded_at)} · ${INV_STATUS[u.status]||esc(u.status)}${u.note?"<br><span class=\"meta\">"+esc(u.note)+"</span>":""}<br>${String(u.storage_path||"").startsWith("deleted/")?'<span class="meta">사진은 삭제되고 기록만 남아 있습니다.</span>':`<button class="act" onclick="viewInvoice('${esc(u.storage_path)}')">사진 보기</button>`} ${(u.status==="needs_review"||u.status==="failed")&&!isFinalAdmin()?`<button class="act" style="background:#2e7d32" onclick="toggleManualInvoice(${u.id},'${esc(u.uploaded_at)}')">직접입력</button> `:""}<button class="act" style="background:#a33" onclick="deleteInvoice(${u.id},'${esc(u.storage_path)}')">삭제</button>${(u.status==="needs_review"||u.status==="failed")&&!isFinalAdmin()?`<div id="manual-inv-${u.id}" class="hidden" style="margin-top:10px;padding:12px;border:1px solid #cfe3d2;border-radius:10px;background:#f6fbf7"></div>`:""}</p>`).join(""):"<p class=\"meta\">올린 송장이 없습니다.</p>";
   }catch(e){
     linesEl.innerHTML="불러오지 못했습니다. 새로고침해 주세요.";
     uploadsEl.innerHTML="";
   }
 }
 
+
+const MANUAL_PLACES=["강원공장 생산","하남 물류","부천 물류","안양 물류","용인 물류","남양주 물류","성남 물류","북의정부 물류","인천 물류","춘천 물류","천안 물류","원주 물류","청주 물류","대전 물류","남대전 물류","강릉 물류","안동 물류","대구 물류","동창원 물류","울산 물류","제주 물류","광주 물류","진주 물류","천안캔공장","진천파레트","전주공장","기타"];
+const MANUAL_ITEMS={
+"제품":[
+["테라)유흥생20L",36,"KEG"],["켈리)유흥생20L",36,"KEG"],["하이트)유흥생20L",36,"KEG"],["카스)유흥생20L",36,"KEG"],
+["테라)유흥500ml",36,"BOX"],["켈리)유흥500ml",36,"BOX"],["카스)유흥500ml",36,"BOX"],["하이트)유흥500ml",36,"BOX"],
+["테라)유흥330ml",36,"BOX"],["켈리)유흥330ml",36,"BOX"],["카스)유흥330ml",36,"BOX"],["하이트)유흥330ml",36,"BOX"],
+["피쳐 tray 12지 1L",50,"BOX"],["피쳐 tray 6지 1.6L",52,"BOX"],["피쳐 tray 6지 1.9L",52,"BOX"],
+["중캔",56,"BOX"],["대12지",56,"BOX"],["캔",80,"BOX"],["CO2",1,"P/T"],["기타 제품",1,"P/T"]],
+"용기":[
+["생공통",36,"KEG"],["대병본",720,"본"],["테라 중병본",840,"본"],["하이트 중병본",840,"본"],["켈리 중병본",840,"본"],["카스 중병본",840,"본"],
+["소병본",1260,"본"],["중-P",42,"BOX"],["소-P",42,"BOX"],["대-P",36,"BOX"],["테라 중P",42,"BOX"],["켈리 중P",42,"BOX"],["하이트 중공P",48,"BOX"],["하이트 소공P",48,"BOX"],
+["팔레트",15,"장"],["공캔",80,"BOX"],["기타 용기",1,"P/T"]]
+};
+const manualInvoiceRows={};
+function manualOptions(list,selected){return list.map(x=>`<option value="${esc(x)}"${x===selected?" selected":""}>${esc(x)}</option>`).join("");}
+function toggleManualInvoice(id,uploadedAt){
+  const box=document.getElementById("manual-inv-"+id); if(!box)return;
+  if(!box.classList.contains("hidden")){box.classList.add("hidden");return;}
+  manualInvoiceRows[id]=manualInvoiceRows[id]||[];
+  const d=String(uploadedAt||"").slice(0,10)||new Date().toISOString().slice(0,10);
+  box.innerHTML=`<b>직접입력</b><p class="meta">사진 판정이 안 된 송장입니다. 날짜와 상차지·하차지를 고르고, 제품/용기와 품목, 파레트 수를 선택해 한 줄씩 추가하세요.</p>
+  <label>출하일자 <input type="date" id="manual-date-${id}" value="${d}"></label>
+  <label>상차지 <select id="manual-from-${id}">${manualOptions(MANUAL_PLACES,"강원공장 생산")}</select></label>
+  <label>하차지 <select id="manual-to-${id}">${manualOptions(MANUAL_PLACES,"하남 물류")}</select></label>
+  <div style="display:flex;gap:8px;margin:8px 0"><button type="button" class="act" id="manual-cat-product-${id}" onclick="setManualCategory(${id},'제품')">제품</button><button type="button" class="act" style="background:#777" id="manual-cat-container-${id}" onclick="setManualCategory(${id},'용기')">용기</button></div>
+  <input type="hidden" id="manual-category-${id}" value="제품">
+  <label>품목 <select id="manual-item-${id}"></select></label>
+  <label>파레트 수 <select id="manual-pallet-${id}">${Array.from({length:30},(_,i)=>`<option value="${i+1}">${i+1}파레트</option>`).join("")}</select></label>
+  <p class="meta" id="manual-qty-${id}"></p>
+  <button type="button" class="act" onclick="addManualInvoiceRow(${id})">이 품목 추가</button>
+  <div id="manual-rows-${id}" style="margin-top:10px"></div>
+  <button type="button" class="act" style="background:#2e7d32;margin-top:10px" onclick="saveManualInvoice(${id})">직접입력 저장</button>`;
+  box.classList.remove("hidden");
+  setManualCategory(id,"제품"); renderManualInvoiceRows(id);
+}
+function setManualCategory(id,cat){
+  document.getElementById("manual-category-"+id).value=cat;
+  document.getElementById("manual-cat-product-"+id).style.background=cat==="제품"?"":"#777";
+  document.getElementById("manual-cat-container-"+id).style.background=cat==="용기"?"":"#777";
+  const sel=document.getElementById("manual-item-"+id);
+  sel.innerHTML=MANUAL_ITEMS[cat].map((x,i)=>`<option value="${i}">${esc(x[0])} (1파레트 ${x[1].toLocaleString()}${esc(x[2])})</option>`).join("");
+  sel.onchange=()=>updateManualQty(id);
+  document.getElementById("manual-pallet-"+id).onchange=()=>updateManualQty(id);
+  updateManualQty(id);
+}
+function manualSelectedItem(id){const cat=document.getElementById("manual-category-"+id).value;const idx=Number(document.getElementById("manual-item-"+id).value||0);return {cat,item:MANUAL_ITEMS[cat][idx]};}
+function updateManualQty(id){const {item}=manualSelectedItem(id);const p=Number(document.getElementById("manual-pallet-"+id).value||1);document.getElementById("manual-qty-"+id).textContent=item[0]+" "+p+"파레트 = 운송량 "+(item[1]*p).toLocaleString()+item[2];}
+function addManualInvoiceRow(id){
+  const {cat,item}=manualSelectedItem(id);const p=Number(document.getElementById("manual-pallet-"+id).value||1);
+  manualInvoiceRows[id].push({category:cat,item_name:item[0],quantity:item[1]*p,unit:item[2],pallet_count:p});
+  renderManualInvoiceRows(id);
+}
+function removeManualInvoiceRow(id,idx){manualInvoiceRows[id].splice(idx,1);renderManualInvoiceRows(id);}
+function renderManualInvoiceRows(id){
+  const rows=manualInvoiceRows[id]||[];const el=document.getElementById("manual-rows-"+id);if(!el)return;
+  el.innerHTML=rows.length?rows.map((r,i)=>`<p style="margin:6px 0"><b>${esc(r.category)}</b> ${esc(r.item_name)} · ${r.pallet_count}파레트 · 운송량 ${Number(r.quantity).toLocaleString()}${esc(r.unit)} <button type="button" class="act" style="background:#a33;padding:4px 8px" onclick="removeManualInvoiceRow(${id},${i})">빼기</button></p>`).join(""):'<p class="meta">아직 추가한 품목이 없습니다.</p>';
+}
+async function saveManualInvoice(id){
+  const rows=manualInvoiceRows[id]||[];
+  if(!rows.length)return alert("품목을 먼저 추가하세요.");
+  const date=document.getElementById("manual-date-"+id).value;
+  const from=document.getElementById("manual-from-"+id).value;
+  const to=document.getElementById("manual-to-"+id).value;
+  if(!date)return alert("출하일자를 선택하세요.");
+  if(from===to&&!confirm("상차지와 하차지가 같습니다. 그대로 저장할까요?"))return;
+  const ur=await fetch(SUPABASE_URL+"/rest/v1/invoice_uploads?select=*&id=eq."+id,{headers:H()});
+  const uploads=await ur.json();
+  if(!Array.isArray(uploads)||!uploads.length)return alert("송장을 찾지 못했습니다.");
+  const u=uploads[0];
+  if(u.owner_id!==myId||!(u.status==="needs_review"||u.status==="failed"))return alert("직접입력할 수 있는 송장이 아닙니다.");
+  const dr=await fetch(SUPABASE_URL+"/rest/v1/invoice_lines?upload_id=eq."+id,{method:"DELETE",headers:H()});
+  if(!dr.ok)return alert("기존 기록을 정리하지 못했습니다. 다시 시도해 주세요.");
+  const payload=rows.map((r,i)=>({upload_id:id,owner_id:myId,vehicle:u.vehicle,ship_date:date,drive_date:date,category:r.category,from_place:from,to_place:to,item_name:r.item_name,quantity:r.quantity,unit:r.unit,pallet_count:r.pallet_count,invoice_no:null,sort_order:i}));
+  const ir=await fetch(SUPABASE_URL+"/rest/v1/invoice_lines",{method:"POST",headers:H(),body:JSON.stringify(payload)});
+  if(!ir.ok)return alert("직접입력 기록을 저장하지 못했습니다.");
+  const pr=await fetch(SUPABASE_URL+"/rest/v1/invoice_uploads?id=eq."+id,{method:"PATCH",headers:H(),body:JSON.stringify({status:"processed",note:"본인이 직접 입력했습니다.",processed_at:new Date().toISOString()})});
+  if(!pr.ok)return alert("기록은 저장됐지만 송장 상태를 바꾸지 못했습니다.");
+  manualInvoiceRows[id]=[];alert("직접입력으로 정리했습니다.");loadInvoices();
+}
 
 function invoiceTableHtml(){
   const lines=window.currentInvoiceLines||[];
